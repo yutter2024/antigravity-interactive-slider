@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml)
 
-参考 [sagarmainkar/hermes-genui](https://github.com/sagarmainkar/hermes-genui) 为 **Google Antigravity** 打造的原生 **MCP App 插件**（SEP-1865 + Skill）。
+为 **Google Antigravity** 打造的原生 **MCP App 插件**（SEP-1865 + Skill）。
 
 完全离线运行、零外部 CDN、亮暗主题实时同步，在对话内或侧边栏渲染可交互、可持久化、支持版本回滚与内嵌真实图片的看板。
 
@@ -85,10 +85,6 @@ npm run install-plugin
 - **安全公式引擎**：`calculator` 与响应式表达式使用手写递归下降求值器，禁用 `eval` / `new Function`
 - **链接与路径校验**：仅放行 `http:` / `https:` / `mailto:` 链接；`board_id` 严格过滤防止路径穿越
 - **图片安全沙箱**：`safeImageSrc` 与 `media.mjs` 禁用 `http://`、`javascript:` 与 `.svg`；本地路径通过 `realpath` 限制在白名单目录内，并执行魔数校验与 512 KB 单图大小上限
-
-## 致谢
-
-设计灵感来自 [sagarmainkar/hermes-genui](https://github.com/sagarmainkar/hermes-genui)。
 
 ## 开源协议
 

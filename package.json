@@ -1,7 +1,7 @@
 {
   "name": "agy-genui",
   "version": "0.3.0",
-  "description": "Antigravity-native Generative UI plugin (MCP App + Skill) inspired by sagarmainkar/hermes-genui.",
+  "description": "Antigravity-native Generative UI plugin (MCP App + Skill).",
   "type": "module",
   "license": "MIT",
   "private": true,

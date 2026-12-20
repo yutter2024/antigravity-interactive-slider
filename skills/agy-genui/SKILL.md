@@ -5,7 +5,7 @@ description: Render consistent, interactive, persistent GenUI boards in Antigrav
 
 # AGY GenUI 使用指南
 
-`agy-genui` 是参考 `sagarmainkar/hermes-genui` 为 Antigravity 打造的原生 **MCP App** 插件（完全离线、零外部 CDN、亮暗主题实时同步）。
+`agy-genui` 是为 Antigravity 打造的原生 **MCP App** 插件（完全离线、零外部 CDN、亮暗主题实时同步）。
 
 ## 什么时候优先用 `agy-genui`（而不是纯文本或手写 HTML）
 
