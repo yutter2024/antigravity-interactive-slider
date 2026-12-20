@@ -313,6 +313,67 @@ input[type="range"].slider::-moz-range-thumb {
   padding-top: 8px;
   border-top: 1px solid var(--bd-soft);
 }
+.snap-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--bd-soft);
+}
+.snap-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--bd);
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+  transition: border-color 0.15s, background 0.15s;
+}
+.snap-pill.active { border-color: var(--accent); background: var(--accent-bg); }
+.snap-load {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  padding: 3px 6px 3px 10px;
+  cursor: pointer;
+}
+.snap-pill.active .snap-load { color: var(--accent); font-weight: 650; }
+.snap-del {
+  border: 0;
+  background: transparent;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 3px 8px 3px 2px;
+  cursor: pointer;
+}
+.snap-del:hover { color: var(--err); }
+.snap-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.snap-save-row input { flex: 1 1 180px; max-width: 280px; padding: 4px 9px; font-size: 12px; }
+.snap-compare {
+  border: 1px solid var(--bd-soft);
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.snap-compare-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.snap-pickers { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.snap-sel { padding: 3px 7px; font-size: 11.5px; }
+.snap-tbl th, .snap-tbl td { padding: 5px 8px; font-size: 12px; }
+.snap-tbl th { cursor: default; }
 .delta-pill {
   font-size: 11.5px;
   font-weight: 600;
@@ -615,6 +676,19 @@ table.data-tbl tfoot td { font-weight: 650; background: var(--bg-elev); border-t
 .chk-box.done { background: var(--ok); border-color: var(--ok); }
 .chk-box.blocked { background: var(--warn); border-color: var(--warn); }
 .chk-text.done { text-decoration: line-through; color: var(--fg-dim); }
+.chk-actions { display: inline-flex; align-items: center; gap: 3px; flex: none; opacity: 0.45; transition: opacity 0.14s; }
+.chk-row:hover .chk-actions, .chk-row:focus-within .chk-actions { opacity: 1; }
+@media (hover: none) { .chk-actions { opacity: 0.85; } }
+.chk-act-btn {
+  width: 20px; height: 20px; border-radius: 5px;
+  border: 1px solid transparent; background: transparent; color: var(--fg-dim);
+  font: inherit; font-size: 12px; font-weight: 700; line-height: 1;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.chk-act-btn:hover { background: var(--bg); border-color: var(--bd); color: var(--fg); }
+.chk-act-btn.is-blocked { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 40%, transparent); opacity: 1; }
+.chk-act-btn.is-del:hover { color: var(--err); background: var(--err-bg); border-color: color-mix(in srgb, var(--err) 35%, transparent); }
 .chk-add { display: flex; gap: 6px; margin-top: 8px; }
 .chk-add input { flex: 1; min-width: 0; }
 

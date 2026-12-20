@@ -36720,7 +36720,7 @@ function G(B, Q, F, V, q) {
 }
 
 // src/shared/catalog.mjs
-var APP_VERSION = "0.3.0";
+var APP_VERSION = "0.4.0";
 var VALID_TYPES = /* @__PURE__ */ new Set([
   // Data
   "kpis",
@@ -36758,7 +36758,7 @@ var VALID_TYPES = /* @__PURE__ */ new Set([
 var MENU_TEXT = `antigravity-interactive-slider \u2014 Antigravity \u539F\u751F\u4EA4\u4E92\u770B\u677F\u79EF\u6728\u83DC\u5355\uFF08MCP App\uFF0C\u79BB\u7EBF\u79D2\u5F00\u3001\u652F\u6301\u6301\u4E45\u5316\u4E0E\u56DE\u804A\uFF09
 \u5DE5\u4F5C\u6D41\uFF1A\u5148\u4ECE\u4E0B\u9762\u9009\u79EF\u6728 -> \u8C03 genui_guide({ blocks: [...] }) \u53D6\u5B57\u6BB5\u4E0E\u793A\u4F8B -> \u8C03 genui_show({ title, blocks, board_id? }) \u6E32\u67D3\u5E76\u4FDD\u5B58\u3002
 \u539F\u4F4D\u66F4\u65B0\uFF1A\u4F20\u5DF2\u6709 board_id \u4F1A\u751F\u6210\u65B0\u7248\u672C\uFF08\u652F\u6301 UI \u56DE\u6EDA\u4E0E\u4FDD\u7559\u7528\u6237\u52FE\u9009/\u6ED1\u5757\u72B6\u6001\uFF09\u3002\u6253\u5F00\u770B\u677F\u5E93\u8C03 genui_boards\u3002
-\u54CD\u5E94\u5F0F\u8054\u52A8\uFF08v0.2 \u63A8\u8350\uFF01\uFF09\uFF1A\u5728 genui_show \u9876\u5C42\u4F20 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } \u4E0E presets: [{label,values:{...}}]\uFF0C\u4EFB\u610F\u79EF\u6728\u7684 KPI value/formula\u3001chart \u7684 items[].value \u6216 series[].formula\u3001table \u5355\u5143\u683C formula\u3001progress value\u3001callout \u90FD\u53EF\u4EE5\u7528 "=\u8868\u8FBE\u5F0F"\uFF08\u5982 "=2000-food_day*30"\uFF09\u5B9E\u65F6\u8054\u52A8\u91CD\u7B97\uFF01\u62D6\u52A8\u6ED1\u5757\u5168\u770B\u677F 60fps \u540C\u6B65\u53D8\u5316\u3002
+\u54CD\u5E94\u5F0F\u8054\u52A8\uFF08v0.4 \u63A8\u8350\uFF01\uFF09\uFF1A\u5728 genui_show \u9876\u5C42\u4F20 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } \u4E0E presets: [{label,values:{...}}]\uFF0C\u4EFB\u610F\u79EF\u6728\u7684 KPI value/formula\u3001chart \u7684 items[].value / series[].formula / refLines[].value\u3001table \u5355\u5143\u683C formula\u3001progress value\u3001callout \u90FD\u53EF\u4EE5\u7528 "=\u8868\u8FBE\u5F0F"\uFF08\u652F\u6301\u6BD4\u8F83\u8FD0\u7B97\u4E0E if(cond, a, b)\uFF09\u5B9E\u65F6\u8054\u52A8\u91CD\u7B97\uFF01\u7528\u6237\u5728\u9876\u90E8\u8FD8\u53EF\u4FDD\u5B58\u5FEB\u7167\u5E76\u5F00\u542F A/B \u65B9\u6848\u5BF9\u6BD4\u8868\u3002
 
 \u8BBE\u8BA1\u51C6\u5219\uFF1A
 - \u7ED3\u8BBA\u5148\u884C\uFF1A\u628A\u6838\u5FC3 KPI \u6216 verdict callout \u653E\u5728\u6700\u524D\u9762\uFF0C\u7EC6\u8282\u548C\u56FE\u8868\u653E\u5728\u4E0B\u9762\u3002
@@ -36829,6 +36829,7 @@ var BLOCK_CATALOG = {
       points: "Array<{ x: number, y: number, label?: string, group?: string }> (for scatter)",
       values: "number[] (for histogram)",
       bins: "optional number (for histogram, default 8)",
+      refLines: "optional Array<{ value: number | '=expr', label?: string, color?: string, dashed?: boolean }> (horizontal target lines for line/area/bar/stacked)",
       unit: "optional string",
       height: "optional number (px, default 260)"
     },
@@ -37061,7 +37062,7 @@ var BLOCK_CATALOG = {
     }
   },
   calculator: {
-    summary: "\u6ED1\u5757\u5B9E\u65F6\u8BA1\u7B97\u5668 + \u5B89\u5168\u516C\u5F0F + \u53EF\u9009\u56FE\u8868\uFF08\u652F\u6301 pmt/fv/pow/round/min/max/clamp\uFF09",
+    summary: "\u6ED1\u5757\u5B9E\u65F6\u8BA1\u7B97\u5668 + \u5B89\u5168\u516C\u5F0F + \u53EF\u9009\u56FE\u8868\uFF08\u652F\u6301 if/\u6BD4\u8F83\u8FD0\u7B97/pmt/fv/pow/round/min/max/clamp\uFF09",
     fields: {
       id: "optional string",
       title: "optional string",
@@ -37363,6 +37364,7 @@ var FUNCTIONS = Object.assign(/* @__PURE__ */ Object.create(null), {
   clamp: (x, lo, hi) => Math.min(Math.max(x, lo), hi),
   sum: (...args) => args.reduce((a, b) => a + b, 0),
   avg: (...args) => args.length ? args.reduce((a, b) => a + b, 0) / args.length : 0,
+  if: (cond, a, b = 0) => Math.abs(Number(cond)) > 1e-12 ? a : b,
   // Financial helpers: rate per period, number of periods, present value / payment
   pmt: (rate, nper, pv) => {
     if (nper <= 0) return 0;
@@ -37402,6 +37404,16 @@ function tokenize(expr) {
       tokens.push({ type: "id", value: id });
       continue;
     }
+    if ((ch === "<" || ch === ">" || ch === "=" || ch === "!") && expr[i + 1] === "=") {
+      tokens.push({ type: "op", value: ch + "=" });
+      i += 2;
+      continue;
+    }
+    if (ch === "<" || ch === ">") {
+      tokens.push({ type: "op", value: ch });
+      i++;
+      continue;
+    }
     if ("+-*/^%(),".includes(ch)) {
       tokens.push({ type: "op", value: ch });
       i++;
@@ -37419,6 +37431,20 @@ function evalFormula(expr, vars = {}) {
   const peek = () => tokens[pos];
   const consume = () => tokens[pos++];
   function parseExpr() {
+    let left = parseAddSub();
+    while (peek()?.type === "op" && ["<", "<=", ">", ">=", "==", "!="].includes(peek().value)) {
+      const op = consume().value;
+      const right = parseAddSub();
+      if (op === "<") left = left < right ? 1 : 0;
+      else if (op === "<=") left = left <= right ? 1 : 0;
+      else if (op === ">") left = left > right ? 1 : 0;
+      else if (op === ">=") left = left >= right ? 1 : 0;
+      else if (op === "==") left = Math.abs(left - right) < 1e-9 ? 1 : 0;
+      else left = Math.abs(left - right) >= 1e-9 ? 1 : 0;
+    }
+    return left;
+  }
+  function parseAddSub() {
     let left = parseTerm();
     while (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
       const op = consume().value;

@@ -244,13 +244,20 @@ function resolveChartBlock(block, vars) {
       return s;
     });
   }
+  if (Array.isArray(block.refLines)) {
+    resolved.refLines = block.refLines.map((rl) => ({
+      ...rl,
+      value: evaluateDynamic(rl.value, vars, null),
+    }));
+  }
   return resolved;
 }
 
 function isChartReactive(block) {
   return Boolean(
     block.items?.some((it) => hasExpr(it.value)) ||
-    block.series?.some((s) => s.formula || s.values?.some(hasExpr))
+    block.series?.some((s) => s.formula || s.values?.some(hasExpr)) ||
+    block.refLines?.some((rl) => hasExpr(rl.value))
   );
 }
 
@@ -598,9 +605,11 @@ function renderChecklist(block, path, ctx) {
   const listEl = h("div", { class: "chk-list" });
   const getStatus = (item) => saved[item.id || item.text] ?? (item.done ? "done" : item.status || "todo");
   const allItems = () => [...(block.items || []), ...added];
+  const addedIds = () => new Set(added.map((it) => it.id || it.text));
 
   function draw() {
     const items = allItems();
+    const userIds = addedIds();
     const doneCnt = items.filter((it) => getStatus(it) === "done").length;
     badge.textContent = `${doneCnt} / ${items.length} 完成`;
     badge.className = `badge num ${doneCnt === items.length && items.length ? "badge-ok" : "badge-accent"}`;
@@ -608,18 +617,41 @@ function renderChecklist(block, path, ctx) {
       ...items.map((it) => {
         const id = it.id || it.text;
         const st = getStatus(it);
+        const isAdded = userIds.has(id);
         const box = h("button", {
           class: `chk-box ${st}`,
-          title: "点击切换完成；右键标记阻塞",
+          title: "点击切换完成；右键或点右侧 ! 标记阻塞",
           onClick: () => { saved[id] = st === "done" ? "todo" : "done"; ctx.patchState("checklists", key, saved); draw(); },
           onContextmenu: (e) => { e.preventDefault(); saved[id] = st === "blocked" ? "todo" : "blocked"; ctx.patchState("checklists", key, saved); draw(); },
         }, st === "done" ? "✓" : st === "blocked" ? "!" : "");
+        const blockBtn = h("button", {
+          class: `chk-act-btn${st === "blocked" ? " is-blocked" : ""}`,
+          title: st === "blocked" ? "取消阻塞" : "标记为阻塞",
+          "aria-label": st === "blocked" ? "取消阻塞" : "标记为阻塞",
+          onClick: () => { saved[id] = st === "blocked" ? "todo" : "blocked"; ctx.patchState("checklists", key, saved); draw(); },
+        }, "!");
+        const delBtn = isAdded
+          ? h("button", {
+              class: "chk-act-btn is-del",
+              title: "删除新增条目",
+              "aria-label": "删除新增条目",
+              onClick: () => {
+                const idx = added.findIndex((x) => (x.id || x.text) === id);
+                if (idx >= 0) added.splice(idx, 1);
+                saved._added = [...added];
+                delete saved[id];
+                ctx.patchState("checklists", key, saved);
+                draw();
+              },
+            }, "×")
+          : null;
         return h("div", { class: "chk-row" },
           box,
           h("div", { style: { flex: 1, minWidth: 0 } },
             h("div", { class: `chk-text ${st === "done" ? "done" : ""}` }, it.text),
             it.note || it.group || it.owner ? h("div", { class: "list-sub" }, [it.group, it.owner, it.note].filter(Boolean).join(" · ")) : null
-          )
+          ),
+          h("div", { class: "chk-actions" }, blockBtn, delBtn)
         );
       })
     );

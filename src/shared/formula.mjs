@@ -21,6 +21,7 @@ const FUNCTIONS = Object.assign(Object.create(null), {
   clamp: (x, lo, hi) => Math.min(Math.max(x, lo), hi),
   sum: (...args) => args.reduce((a, b) => a + b, 0),
   avg: (...args) => (args.length ? args.reduce((a, b) => a + b, 0) / args.length : 0),
+  if: (cond, a, b = 0) => (Math.abs(Number(cond)) > 1e-12 ? a : b),
   // Financial helpers: rate per period, number of periods, present value / payment
   pmt: (rate, nper, pv) => {
     if (nper <= 0) return 0;
@@ -61,6 +62,16 @@ function tokenize(expr) {
       tokens.push({ type: "id", value: id });
       continue;
     }
+    if ((ch === "<" || ch === ">" || ch === "=" || ch === "!") && expr[i + 1] === "=") {
+      tokens.push({ type: "op", value: ch + "=" });
+      i += 2;
+      continue;
+    }
+    if (ch === "<" || ch === ">") {
+      tokens.push({ type: "op", value: ch });
+      i++;
+      continue;
+    }
     if ("+-*/^%(),".includes(ch)) {
       tokens.push({ type: "op", value: ch });
       i++;
@@ -80,6 +91,21 @@ export function evalFormula(expr, vars = {}) {
   const consume = () => tokens[pos++];
 
   function parseExpr() {
+    let left = parseAddSub();
+    while (peek()?.type === "op" && ["<", "<=", ">", ">=", "==", "!="].includes(peek().value)) {
+      const op = consume().value;
+      const right = parseAddSub();
+      if (op === "<") left = left < right ? 1 : 0;
+      else if (op === "<=") left = left <= right ? 1 : 0;
+      else if (op === ">") left = left > right ? 1 : 0;
+      else if (op === ">=") left = left >= right ? 1 : 0;
+      else if (op === "==") left = Math.abs(left - right) < 1e-9 ? 1 : 0;
+      else left = Math.abs(left - right) >= 1e-9 ? 1 : 0;
+    }
+    return left;
+  }
+
+  function parseAddSub() {
     let left = parseTerm();
     while (peek()?.type === "op" && (peek().value === "+" || peek().value === "-")) {
       const op = consume().value;

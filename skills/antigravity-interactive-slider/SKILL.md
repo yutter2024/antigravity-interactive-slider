@@ -29,7 +29,7 @@ description: Render consistent, interactive, persistent boards in Antigravity vi
 
 - **结论先行**：核心 `kpis` 或 verdict `callout` 放在顶部，细节放在下面或放进 `section`（可折叠）/ `tabs`
 - **不编造数据**：未知数值传 `null`（不要写 `0` 冒充无数据），有外部依据时补 `source`
-- **计算与模拟优先用全局响应式联动（v0.2 推荐）**：在 `genui_show` 顶层传 `controls: { inputs: [...], currency?, askLabel?, askPrefix? }` 和 `presets: [{ label, desc?, values }]`，任意积木的 KPI `value`、chart `items[].value`/`series[].formula`、progress `value`、table 单元格均可用 `"=表达式"`（配合 `callout.rules` 与 `kpis.thresholds` 自动红/黄/绿变色），拖动滑块全看板 60fps 联动！
+- **计算与模拟优先用全局响应式联动（v0.4 推荐）**：在 `genui_show` 顶层传 `controls: { inputs: [...], currency?, askLabel?, askPrefix? }` 和 `presets: [{ label, desc?, values }]`，任意积木的 KPI `value`、chart `items[].value`/`series[].formula`/`refLines[].value`、progress `value`、table 单元格均可用 `"=表达式"`（支持比较运算与 `if(cond, a, b)`，配合 `callout.rules` 与 `kpis.thresholds` 自动红/黄/绿变色），拖动滑块全看板 60fps 联动，用户还可存快照做 A/B 对比！
 - **人物/事件/攻略配真实图片（v0.3 规范）**：
   - 图片必须**直接内嵌在看板积木里**（`callout.image` 肖像+规格表或圆形头像、`timeline.items[].image` 缩略图、`list.items[].image` 头像、`text.image` 配图），不要另起一张孤立海报或往正文堆外链图。
   - **严禁手抄 base64 字符串**：先将真实公开图下载/压缩（推荐宽 ≤ 640px、≤ 512 KB 的 WebP/JPEG/PNG/GIF）到 `~/.gemini/antigravity/brain/<conv-id>/` 或 `plugin_data/antigravity-interactive-slider/assets/`，在 `genui_show` 中直接传 `file:///...` 路径；服务端会自动校验白名单与文件魔数并转为离线 `data:` URI（禁用 `.svg` / `http://` / `javascript:`）。

@@ -12,7 +12,7 @@ import {
 } from "@modelcontextprotocol/ext-apps";
 import { APP_VERSION } from "../shared/catalog.mjs";
 import { boardToMarkdown } from "../shared/exportMd.mjs";
-import { resolveVars } from "../shared/reactive.mjs";
+import { evaluateDynamic, formatDynamic, resolveVars } from "../shared/reactive.mjs";
 import { createSliderControl, renderBlocks } from "./blocks.mjs";
 import { copyText, downloadText, h, toast } from "./dom.mjs";
 
@@ -155,6 +155,23 @@ async function deleteBoard(boardId, title) {
   }
 }
 
+function collectReactiveKpis(blocks, out = []) {
+  if (!Array.isArray(blocks)) return out;
+  for (const b of blocks) {
+    if (!b || typeof b !== "object") continue;
+    if (b.type === "kpis" && Array.isArray(b.items)) {
+      for (const it of b.items) {
+        if (typeof it?.value === "string" && it.value.startsWith("=")) out.push(it);
+      }
+    }
+    if (Array.isArray(b.blocks)) collectReactiveKpis(b.blocks, out);
+    if (Array.isArray(b.tabs)) {
+      for (const t of b.tabs) collectReactiveKpis(t?.blocks, out);
+    }
+  }
+  return out;
+}
+
 function buildPresetsAndControls(board, ctx, notifyReactive) {
   const inputs = board.controls?.inputs || [];
   const presets = Array.isArray(board.presets) ? board.presets : [];
@@ -162,7 +179,21 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
 
   const sliderRefs = new Map();
   const presetBtns = [];
+  const reactiveKpis = collectReactiveKpis(board.blocks);
+  const savedSnaps = Array.isArray(ctx.state?.calcs?.__snapshots__)
+    ? ctx.state.calcs.__snapshots__.map((s) => ({ ...s, values: { ...(s.values || {}) } }))
+    : [];
+  const snapshots = savedSnaps.slice(0, 8);
+  let showSaveForm = false;
+  let showCompare = false;
+  let compareA = snapshots[0]?.id || "__current__";
+  let compareB = snapshots.length >= 2 ? snapshots[1].id : "__current__";
+
   const statusEl = h("span", { class: "card-sub num" });
+  const snapBar = h("div", { class: "snap-bar hidden" });
+  const saveFormWrap = h("div", { class: "snap-save-row hidden" });
+  const compareWrap = h("div", { class: "snap-compare hidden" });
+
   const resetBtn = h("button", {
     class: "btn btn-ghost btn-sm",
     onClick: () => {
@@ -177,6 +208,203 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
       toast("已恢复默认参数");
     },
   }, "重置默认");
+
+  const persistSnapshots = () => {
+    patchState("calcs", "__snapshots__", snapshots.map((s) => ({ ...s, values: { ...s.values } })));
+  };
+
+  const getCompareOptions = () => [
+    { id: "__current__", label: "当前参数", values: ctx.vars },
+    { id: "__default__", label: "默认基准", values: ctx.defaults },
+    ...snapshots.map((s) => ({ id: s.id, label: s.label, values: s.values })),
+  ];
+
+  function drawCompare() {
+    if (!showCompare || !inputs.length) {
+      compareWrap.classList.add("hidden");
+      compareWrap.replaceChildren();
+      return;
+    }
+    const opts = getCompareOptions();
+    const resolveOpt = (id, fallbackIdx) => opts.find((o) => o.id === id) || opts[fallbackIdx] || opts[0];
+    const optA = resolveOpt(compareA, 2);
+    const optB = resolveOpt(compareB, 0);
+    compareA = optA.id;
+    compareB = optB.id;
+
+    const selA = h("select", { class: "ctrl snap-sel", onChange: (e) => { compareA = e.target.value; drawCompare(); } },
+      opts.map((o) => h("option", { value: o.id, selected: o.id === optA.id }, o.label))
+    );
+    const selB = h("select", { class: "ctrl snap-sel", onChange: (e) => { compareB = e.target.value; drawCompare(); } },
+      opts.map((o) => h("option", { value: o.id, selected: o.id === optB.id }, o.label))
+    );
+
+    const kpiRows = reactiveKpis.slice(0, 6).map((it) => {
+      const aVal = Number(evaluateDynamic(it.value, optA.values, 0));
+      const bVal = Number(evaluateDynamic(it.value, optB.values, 0));
+      const diff = bVal - aVal;
+      const fmt = it.format || "number";
+      const cur = it.currency || "¥";
+      const diffStr = Math.abs(diff) < 1e-6 ? "—" : `${diff > 0 ? "+" : "-"}${formatDynamic(Math.abs(diff), fmt, cur)}`;
+      const diffCls = Math.abs(diff) < 1e-6 ? "flat" : diff > 0 ? "up" : "down";
+      return h("tr", null,
+        h("td", null, it.label || "指标"),
+        h("td", { class: "ta-right num" }, formatDynamic(aVal, fmt, cur)),
+        h("td", { class: "ta-right num" }, formatDynamic(bVal, fmt, cur)),
+        h("td", { class: "ta-right num" }, h("span", { class: `delta-pill ${diffCls}` }, diffStr))
+      );
+    });
+
+    const inputRows = inputs.map((inp) => {
+      const aVal = Number(optA.values[inp.key] ?? ctx.defaults[inp.key] ?? 0);
+      const bVal = Number(optB.values[inp.key] ?? ctx.defaults[inp.key] ?? 0);
+      const diff = bVal - aVal;
+      const u = inp.unit || "";
+      const isPrefix = /^[¥￥$€£₩]/.test(u);
+      const fmtInp = (v) => (isPrefix ? `${v < 0 ? "-" : ""}${u}${Math.abs(v).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}` : `${v.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}${u}`);
+      const diffStr = Math.abs(diff) < 1e-6 ? "—" : `${diff > 0 ? "+" : ""}${fmtInp(Number(diff.toFixed(2)))}`;
+      return h("tr", null,
+        h("td", { style: { color: "var(--fg-muted)" } }, inp.label),
+        h("td", { class: "ta-right num" }, fmtInp(aVal)),
+        h("td", { class: "ta-right num" }, fmtInp(bVal)),
+        h("td", { class: "ta-right num", style: { color: "var(--fg-dim)" } }, diffStr)
+      );
+    });
+
+    compareWrap.classList.remove("hidden");
+    compareWrap.replaceChildren(
+      h("div", { class: "snap-compare-head" },
+        h("span", { class: "preset-label" }, "方案对比"),
+        h("div", { class: "snap-pickers" }, selA, h("span", { class: "card-sub" }, "vs"), selB),
+        h("button", { class: "btn btn-ghost btn-sm", onClick: () => { showCompare = false; drawSnapshots(); drawCompare(); } }, "收起")
+      ),
+      h("div", { class: "tbl-scroll" },
+        h("table", { class: "data-tbl snap-tbl" },
+          h("thead", null, h("tr", null,
+            h("th", null, "对比项"),
+            h("th", { class: "ta-right" }, optA.label),
+            h("th", { class: "ta-right" }, optB.label),
+            h("th", { class: "ta-right" }, "差值 (B - A)")
+          )),
+          h("tbody", null, kpiRows, inputRows)
+        )
+      )
+    );
+  }
+
+  function drawSnapshots() {
+    if (!snapshots.length) {
+      snapBar.classList.add("hidden");
+      snapBar.replaceChildren();
+      return;
+    }
+    snapBar.classList.remove("hidden");
+    snapBar.replaceChildren(
+      h("span", { class: "preset-label" }, "我的快照"),
+      ...snapshots.map((sn) => {
+        const match = inputs.every((inp) => Math.abs(Number(ctx.vars[inp.key]) - Number(sn.values?.[inp.key])) < 1e-6);
+        return h("span", { class: `snap-pill${match ? " active" : ""}` },
+          h("button", {
+            class: "snap-load",
+            title: "点击恢复这组参数",
+            onClick: () => {
+              inputs.forEach((inp) => {
+                if (sn.values?.[inp.key] !== undefined) {
+                  ctx.vars[inp.key] = Number(sn.values[inp.key]);
+                  sliderRefs.get(inp.key)?.setValue(Number(sn.values[inp.key]));
+                }
+              });
+              patchState("calcs", "__board__", { ...ctx.vars });
+              syncMeta();
+              notifyReactive();
+              toast(`已载入「${sn.label}」`);
+            },
+          }, sn.label),
+          h("button", {
+            class: "snap-del",
+            title: "删除此快照",
+            "aria-label": `删除快照 ${sn.label}`,
+            onClick: (e) => {
+              e.stopPropagation();
+              const idx = snapshots.findIndex((x) => x.id === sn.id);
+              if (idx >= 0) snapshots.splice(idx, 1);
+              if (compareA === sn.id) compareA = snapshots[0]?.id || "__default__";
+              if (compareB === sn.id) compareB = "__current__";
+              persistSnapshots();
+              drawSnapshots();
+              drawCompare();
+            },
+          }, "×")
+        );
+      }),
+      inputs.length
+        ? h("button", {
+            class: `btn btn-sm${showCompare ? " btn-primary" : ""}`,
+            style: { marginLeft: "auto" },
+            onClick: () => {
+              if (!showCompare) {
+                compareA = snapshots[0]?.id || "__default__";
+                compareB = "__current__";
+              }
+              showCompare = !showCompare;
+              drawSnapshots();
+              drawCompare();
+            },
+          }, showCompare ? "隐藏对比" : "对比方案")
+        : null
+    );
+  }
+
+  function drawSaveForm() {
+    if (!showSaveForm) {
+      saveFormWrap.classList.add("hidden");
+      saveFormWrap.replaceChildren();
+      return;
+    }
+    const defaultName = `方案 ${String.fromCharCode(65 + (snapshots.length % 26))}`;
+    const nameInp = h("input", { class: "ctrl", type: "text", placeholder: `输入快照名称（默认：${defaultName}）`, maxLength: 18 });
+    const doSave = () => {
+      const label = nameInp.value.trim() || defaultName;
+      const snap = {
+        id: `s-${Date.now().toString(36)}`,
+        label,
+        values: Object.fromEntries(inputs.map((inp) => [inp.key, ctx.vars[inp.key]])),
+        savedAt: new Date().toISOString(),
+      };
+      snapshots.push(snap);
+      if (snapshots.length > 8) snapshots.shift();
+      compareA = snap.id;
+      compareB = "__current__";
+      showSaveForm = false;
+      persistSnapshots();
+      drawSaveForm();
+      drawSnapshots();
+      drawCompare();
+      toast(`已保存快照「${label}」`);
+    };
+    nameInp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") doSave();
+      else if (e.key === "Escape") { showSaveForm = false; drawSaveForm(); }
+    });
+    saveFormWrap.classList.remove("hidden");
+    saveFormWrap.replaceChildren(
+      nameInp,
+      h("button", { class: "btn btn-primary btn-sm", onClick: doSave }, "保存"),
+      h("button", { class: "btn btn-ghost btn-sm", onClick: () => { showSaveForm = false; drawSaveForm(); } }, "取消")
+    );
+    setTimeout(() => nameInp.focus(), 0);
+  }
+
+  const saveSnapBtn = inputs.length
+    ? h("button", {
+        class: "btn btn-sm",
+        title: "保存当前参数为快照，方便 A/B 对比",
+        onClick: () => {
+          showSaveForm = !showSaveForm;
+          drawSaveForm();
+        },
+      }, "存快照")
+    : null;
 
   function syncMeta() {
     let changed = 0;
@@ -238,13 +466,22 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
     },
   }, canMessage() ? (board.controls?.askLabel || "按当前参数分析 →") : "复制当前参数");
 
+  ctx.registerReactive?.(() => {
+    if (snapshots.length) drawSnapshots();
+    if (showCompare) drawCompare();
+  });
+
   syncMeta();
+  drawSnapshots();
   return h("div", { class: "controls-dock" },
     presetBar,
     slidersGrid,
+    snapBar,
+    saveFormWrap,
+    compareWrap,
     h("div", { class: "controls-foot" },
       statusEl,
-      h("div", { style: { display: "flex", gap: "6px", alignItems: "center" } }, resetBtn, askBtn)
+      h("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } }, resetBtn, saveSnapBtn, askBtn)
     )
   );
 }

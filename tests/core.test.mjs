@@ -12,6 +12,8 @@ import { evalFormula } from "../src/shared/formula.mjs";
 import { resolveBoardImages, resolveLocalImage } from "../src/server/media.mjs";
 import { BoardStore } from "../src/server/store.mjs";
 import { h } from "../src/ui/dom.mjs";
+import { niceFmt } from "../src/ui/charts.mjs";
+import { evaluateDynamic } from "../src/shared/reactive.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -281,4 +283,21 @@ test("h() sets CSS custom properties via setProperty while assigning regular sty
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
   }
+});
+
+test("v0.4 formula supports comparisons and if(), and niceFmt prefixes currency symbols", () => {
+  assert.equal(evalFormula("if(income - spend >= 500, 1, 0)", { income: 2000, spend: 1340 }), 1);
+  assert.equal(evalFormula("if(savings < 0, 0, savings)", { savings: -120 }), 0);
+  assert.equal(evalFormula("if(x == 10, 100, if(x != 5, 50, 0))", { x: 10 }), 100);
+  assert.equal(evalFormula("if(x <= 5, 1, 2)", { x: 5 }), 1);
+  assert.equal(evalFormula("if(x > 5, 1, 2)", { x: 5 }), 2);
+  assert.equal(evaluateDynamic("=if(a > b, a, b)", { a: 600, b: 500 }), 600);
+  assert.throws(() => evalFormula("if(1, process.exit(1), 0)"));
+
+  assert.equal(niceFmt(960, "¥"), "¥960");
+  assert.equal(niceFmt(-200, "¥"), "-¥200");
+  assert.equal(niceFmt(12000, "$"), "$1.2万");
+  assert.equal(niceFmt(48, "%"), "48%");
+  assert.equal(niceFmt(6.5, "h"), "6.5h");
+  assert.equal(niceFmt(null, "¥"), "—");
 });

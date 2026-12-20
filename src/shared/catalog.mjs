@@ -3,7 +3,7 @@
  * Used by both the MCP server (validation + genui_guide) and UI renderer.
  */
 
-export const APP_VERSION = "0.3.0";
+export const APP_VERSION = "0.4.0";
 
 export const VALID_TYPES = new Set([
   // Data
@@ -21,7 +21,7 @@ export const VALID_TYPES = new Set([
 export const MENU_TEXT = `antigravity-interactive-slider — Antigravity 原生交互看板积木菜单（MCP App，离线秒开、支持持久化与回聊）
 工作流：先从下面选积木 -> 调 genui_guide({ blocks: [...] }) 取字段与示例 -> 调 genui_show({ title, blocks, board_id? }) 渲染并保存。
 原位更新：传已有 board_id 会生成新版本（支持 UI 回滚与保留用户勾选/滑块状态）。打开看板库调 genui_boards。
-响应式联动（v0.2 推荐！）：在 genui_show 顶层传 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } 与 presets: [{label,values:{...}}]，任意积木的 KPI value/formula、chart 的 items[].value 或 series[].formula、table 单元格 formula、progress value、callout 都可以用 "=表达式"（如 "=2000-food_day*30"）实时联动重算！拖动滑块全看板 60fps 同步变化。
+响应式联动（v0.4 推荐！）：在 genui_show 顶层传 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } 与 presets: [{label,values:{...}}]，任意积木的 KPI value/formula、chart 的 items[].value / series[].formula / refLines[].value、table 单元格 formula、progress value、callout 都可以用 "=表达式"（支持比较运算与 if(cond, a, b)）实时联动重算！用户在顶部还可保存快照并开启 A/B 方案对比表。
 
 设计准则：
 - 结论先行：把核心 KPI 或 verdict callout 放在最前面，细节和图表放在下面。
@@ -93,6 +93,7 @@ export const BLOCK_CATALOG = {
       points: "Array<{ x: number, y: number, label?: string, group?: string }> (for scatter)",
       values: "number[] (for histogram)",
       bins: "optional number (for histogram, default 8)",
+      refLines: "optional Array<{ value: number | '=expr', label?: string, color?: string, dashed?: boolean }> (horizontal target lines for line/area/bar/stacked)",
       unit: "optional string",
       height: "optional number (px, default 260)",
     },
@@ -320,7 +321,7 @@ export const BLOCK_CATALOG = {
     },
   },
   calculator: {
-    summary: "滑块实时计算器 + 安全公式 + 可选图表（支持 pmt/fv/pow/round/min/max/clamp）",
+    summary: "滑块实时计算器 + 安全公式 + 可选图表（支持 if/比较运算/pmt/fv/pow/round/min/max/clamp）",
     fields: {
       id: "optional string",
       title: "optional string",

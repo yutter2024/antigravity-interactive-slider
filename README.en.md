@@ -1,6 +1,6 @@
 # Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 > *Rendered live from `dist/app.html` using sample data (dark theme; also syncs automatically with the host light theme). Sliders, presets, charts, streaks, and checklists are all interactive and persisted locally.*
 
-## Key Features (v0.3.0)
+## Key Features (v0.4.0)
 
 - **Zero External Dependencies, Instant Launch**: Prebuilt single-file self-contained HTML UI (`dist/app.html`) and single-file Node MCP server (`dist/server.mjs`) with no external CDNs — end users don't even need `npm install`.
 - **Live Light/Dark Theme Sync**: Automatically tracks host `styles.variables` and `theme`, including SVG chart palettes.
@@ -24,7 +24,8 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
   - **Explanations**: `flow` + `steps` (two-way node highlighting), `layers`, `flip` (3D flashcards with persisted mastery progress)
   - **Interactive**: `calculator` (safe formula engine without `eval`, sliders + linked charts), `form` (persisted drafts + submit back to chat), `actions`, `tiles`
   - **Layout & Text**: `callout`, `source`, `text`, `section` (collapsible), `columns`, `row`, `grid`, `tabs`
-- **Board-Level Reactive Controls**: Pass `controls` and `presets` at the top level of `genui_show`, and bind any KPI, chart, table cell, progress bar, or callout with `"=expression"` to recompute across the whole board at 60 fps while dragging sliders.
+- **Board-Level Reactive Controls & Snapshot Diff (v0.4.0)**: Pass `controls` and `presets` at the top level of `genui_show`, and bind any KPI, chart (including `refLines` target dashed lines), table cell, progress bar, or callout with `"=expression"` (including comparisons and `if(cond, a, b)`) to recompute across the whole board at 60 fps. Save custom slider snapshots and expand an inline **A/B comparison table** directly in the controls dock.
+- **Polish & Touch Usability (v0.4.0)**: Currency symbols prefix automatically on charts (`¥960` / `-¥200`); `checklist` includes touch-friendly block (`!`) and delete (`×` on user-added items) controls; pure-Node cross-platform release packager via `npm run package`.
 - **Safe Native Embedded Images (v0.3.0)**:
   - Supported via the `image` field on `callout` (side portrait + two-column specs or circular avatar), `timeline` (thumbnails, badges, score/meta tags), `list` (avatars/thumbnails), and `text` (captioned figures).
   - The server-side `media.mjs` accepts local image paths inside allowlisted directories (`~/.gemini/antigravity/brain/` or `plugin_data/antigravity-interactive-slider/assets/`), enforces path-traversal protection, extension allowlist, magic-byte validation, and a 512 KB limit, and inlines them as offline `data:` URIs.
@@ -42,7 +43,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 ### Option 1: Download the Release ZIP (Recommended for most users)
 
-1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.3.0.zip`.
+1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.4.0.zip`.
 2. Extract it into your Antigravity plugins directory:
    - **Windows**: `%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**: `~/.gemini/config/plugins/antigravity-interactive-slider`
@@ -67,6 +68,7 @@ cd antigravity-interactive-slider
 npm install
 npm run build
 npm test
+npm run package
 npm run install-plugin
 ```
 

@@ -50,16 +50,22 @@ function hideRichTip() {
   hideTip();
 }
 
-function niceFmt(n, unit = "") {
+const PREFIX_CURRENCY_RE = /^[¥￥$€£₩]/;
+
+export function niceFmt(n, unit = "") {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return "—";
   const v = Number(n);
   const abs = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
   let s;
-  if (abs >= 1e8) s = `${(v / 1e8).toFixed(1)}亿`;
-  else if (abs >= 1e4) s = `${(v / 1e4).toFixed(1)}万`;
-  else if (abs >= 100 || Number.isInteger(v)) s = Math.round(v).toLocaleString("zh-CN");
-  else s = v.toFixed(1);
-  return unit ? `${s}${unit}` : s;
+  if (abs >= 1e8) s = `${(abs / 1e8).toFixed(1)}亿`;
+  else if (abs >= 1e4) s = `${(abs / 1e4).toFixed(1)}万`;
+  else if (abs >= 100 || Number.isInteger(abs)) s = Math.round(abs).toLocaleString("zh-CN");
+  else s = abs.toFixed(1);
+  const u = String(unit || "");
+  if (!u) return `${sign}${s}`;
+  if (PREFIX_CURRENCY_RE.test(u)) return `${sign}${u}${s}`;
+  return `${sign}${s}${u}`;
 }
 
 function niceDomain(minVal, maxVal, tickCount = 4) {
@@ -380,11 +386,12 @@ function renderCartesian(block, pal, kindOverride) {
   const kind = kindOverride || block.kind || "line";
   const labels = block.labels || [];
   const series = block.series || [];
+  const refLines = Array.isArray(block.refLines)
+    ? block.refLines.filter((rl) => rl && rl.value !== null && rl.value !== undefined && Number.isFinite(Number(rl.value)))
+    : [];
+  const tickUnit = PREFIX_CURRENCY_RE.test(String(block.unit || "")) ? block.unit : "";
   const w = 640;
   const ht = Number(block.height) || 240;
-  const pad = { l: 54, r: 18, t: 18, b: 34 };
-  const plotW = w - pad.l - pad.r;
-  const plotH = ht - pad.t - pad.b;
 
   let minV = 0;
   let maxV = 10;
@@ -398,14 +405,23 @@ function renderCartesian(block, pal, kindOverride) {
       maxV = Math.max(...all, 1);
     }
   }
+  if (refLines.length) {
+    const refVals = refLines.map((rl) => Number(rl.value));
+    minV = Math.min(minV, ...refVals);
+    maxV = Math.max(maxV, ...refVals);
+  }
   const [y0, y1, ticks] = niceDomain(minV, maxV, 4);
+  const longestTick = Math.max(0, ...ticks.map((gv) => estTextWidth(niceFmt(gv, tickUnit))));
+  const pad = { l: Math.min(78, Math.max(54, Math.ceil(longestTick + 14))), r: 18, t: 18, b: 34 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = ht - pad.t - pad.b;
   const sy = (v) => pad.t + plotH - ((v - y0) / (y1 - y0 || 1)) * plotH;
   const svg = svgEl("svg", { class: "chart-svg", viewBox: `0 0 ${w} ${ht}` });
 
   ticks.forEach((gv, i) => {
     const gy = sy(gv);
     svg.appendChild(svgEl("line", { x1: pad.l, x2: w - pad.r, y1: gy, y2: gy, stroke: pal.grid, "stroke-dasharray": i === 0 ? "none" : "3 3" }));
-    svg.appendChild(svgEl("text", { x: pad.l - 8, y: gy + 4, "text-anchor": "end", fill: pal.dim, "font-size": 11, style: "font-variant-numeric:tabular-nums" }, niceFmt(gv)));
+    svg.appendChild(svgEl("text", { x: pad.l - 8, y: gy + 4, "text-anchor": "end", fill: pal.dim, "font-size": 11, style: "font-variant-numeric:tabular-nums" }, niceFmt(gv, tickUnit)));
   });
 
   const maxTicks = 6;
@@ -558,6 +574,82 @@ function renderCartesian(block, pal, kindOverride) {
       hideRichTip();
     });
     svg.appendChild(overlay);
+  }
+
+  const drawRefLines = () => {
+    refLines.forEach((rl) => {
+      const rv = Number(rl.value);
+      const ry = sy(rv);
+      const col = rl.color || pal.colors[2] || "#f59e0b";
+      const txt = rl.label ? String(rl.label) : niceFmt(rv, block.unit);
+      const textW = Math.ceil(estTextWidth(txt)) + 10;
+      const above = ry - pad.t >= 20;
+      const lblY = above ? ry - 6 : ry + 14;
+      // Place pill on the side with more vertical clearance from data series
+      const endDist = (idx) => {
+        const vals = series.map((s) => Number(s.values?.[idx])).filter(Number.isFinite);
+        return vals.length ? Math.min(...vals.map((v) => Math.abs(v - rv))) : Infinity;
+      };
+      const putLeft = rl.align === "left" || (rl.align !== "right" && labels.length > 1 && endDist(0) > endDist(labels.length - 1));
+      const rectX = putLeft ? pad.l + 4 : w - pad.r - textW - 2;
+      const txtX = putLeft ? rectX + textW - 5 : w - pad.r - 7;
+      svg.appendChild(
+        svgEl("line", {
+          x1: pad.l,
+          x2: w - pad.r,
+          y1: ry,
+          y2: ry,
+          stroke: col,
+          "stroke-width": 1.6,
+          "stroke-dasharray": rl.dashed === false ? "none" : "5 4",
+          opacity: 0.92,
+        })
+      );
+      svg.appendChild(
+        svgEl("rect", {
+          x: rectX,
+          y: lblY - 12,
+          width: textW,
+          height: 16,
+          rx: 4,
+          fill: pal.bg,
+          "fill-opacity": 0.92,
+          stroke: col,
+          "stroke-opacity": 0.35,
+          "stroke-width": 0.8,
+        })
+      );
+      svg.appendChild(
+        svgEl(
+          "text",
+          {
+            x: txtX,
+            y: lblY,
+            "text-anchor": "end",
+            fill: col,
+            "font-size": 10.5,
+            "font-weight": 650,
+            style: "font-variant-numeric:tabular-nums",
+          },
+          txt
+        )
+      );
+    });
+  };
+
+  if (kind === "bar" || kind === "stacked") {
+    drawRefLines();
+  } else {
+    // Draw ref lines below the crosshair overlay
+    const overlayEl = svg.lastChild;
+    const beforeOverlay = overlayEl && overlayEl.tagName === "rect" ? overlayEl : null;
+    if (beforeOverlay) {
+      svg.removeChild(beforeOverlay);
+      drawRefLines();
+      svg.appendChild(beforeOverlay);
+    } else {
+      drawRefLines();
+    }
   }
 
   return { svg, legend: series.map((s, si) => ({ name: s.name, color: s.color || pal.colors[si % pal.colors.length] })) };
