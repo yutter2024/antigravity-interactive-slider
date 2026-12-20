@@ -40,7 +40,7 @@
 
 ### 方式一：下载 Release 压缩包（最简单，推荐普通用户）
 
-1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `agy-genui-v0.3.0.zip`（v0.3.0 历史发布包）
+1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `antigravity-interactive-slider-v0.3.0.zip`
 2. 解压到你的 Antigravity 插件目录：
    - **Windows**：`%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**：`~/.gemini/config/plugins/antigravity-interactive-slider`
