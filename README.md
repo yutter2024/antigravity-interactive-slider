@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
+**中文** | [English](README.en.md)
+
 ### 为 Google Antigravity 打造的原生 MCP App 插件（SEP-1865 + Skill）
 
 完全离线运行、零外部 CDN、亮暗主题实时同步，在对话内或侧边栏渲染可交互、可持久化、支持版本回滚与内嵌真实图片的看板。

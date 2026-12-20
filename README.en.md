@@ -1,0 +1,85 @@
+# Antigravity Interactive Slider
+
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
+
+[中文](README.md) | **English**
+
+### Native MCP App plugin for Google Antigravity (SEP-1865 + Skill)
+
+Runs 100% offline with zero external CDNs and live light/dark theme sync. Render interactive, persistent dashboards with version history, rollback, reactive sliders, and safe embedded images directly inline or in the sidebar.
+
+![Antigravity Interactive Slider demo board: monthly budget and study dashboard (sample data)](assets/demo-preview.png)
+
+> *Rendered live from `dist/app.html` using sample data (dark theme; also syncs automatically with the host light theme). Sliders, presets, charts, streaks, and checklists are all interactive and persisted locally.*
+
+## Key Features (v0.3.0)
+
+- **Zero External Dependencies, Instant Launch**: Prebuilt single-file self-contained HTML UI (`dist/app.html`) and single-file Node MCP server (`dist/server.mjs`) with no external CDNs — end users don't even need `npm install`.
+- **Live Light/Dark Theme Sync**: Automatically tracks host `styles.variables` and `theme`, including SVG chart palettes.
+- **27 Interactive Blocks**:
+  - **Data**: `kpis`, `chart` (`line` / `bar` / `hbar` / `area` / `stacked` / `pie` / `donut` / `scatter` / `waterfall` / `histogram`), `table` (sorting / search / pagination / totals / row selection sent back to chat / CSV export), `heatmap`, `progress` (bar / ring), `streak`, `list`
+  - **Planning**: `timeline`, `checklist` (done / blocked / add items with persistence), `upnext`, `calendar`
+  - **Explanations**: `flow` + `steps` (two-way node highlighting), `layers`, `flip` (3D flashcards with persisted mastery progress)
+  - **Interactive**: `calculator` (safe formula engine without `eval`, sliders + linked charts), `form` (persisted drafts + submit back to chat), `actions`, `tiles`
+  - **Layout & Text**: `callout`, `source`, `text`, `section` (collapsible), `columns`, `row`, `grid`, `tabs`
+- **Board-Level Reactive Controls**: Pass `controls` and `presets` at the top level of `genui_show`, and bind any KPI, chart, table cell, progress bar, or callout with `"=expression"` to recompute across the whole board at 60 fps while dragging sliders.
+- **Safe Native Embedded Images (v0.3.0)**:
+  - Supported via the `image` field on `callout` (side portrait + two-column specs or circular avatar), `timeline` (thumbnails, badges, score/meta tags), `list` (avatars/thumbnails), and `text` (captioned figures).
+  - The server-side `media.mjs` accepts local image paths inside allowlisted directories (`~/.gemini/antigravity/brain/` or `plugin_data/antigravity-interactive-slider/assets/`), enforces path-traversal protection, extension allowlist, magic-byte validation, and a 512 KB limit, and inlines them as offline `data:` URIs.
+  - Broken images degrade gracefully to a placeholder instead of a broken-image icon.
+- **Version History & Frontend/Backend Mismatch Detection**: Interactive state and up to 20 historical snapshots are written atomically to `${PLUGIN_DATA}/boards/`. If the host caches an older UI bundle against a newer server version, a banner automatically prompts you to reload the plugin.
+- **Anti-Truncation Chart Layout (v0.3.0)**: `hbar` dynamically adjusts left padding based on label width with graceful ellipsis; `pie` / `donut` right-hand legends avoid colliding with value columns.
+- **Dual Entrypoints**: Inline chat cards (`genui_show`) plus a right aux pane / left global library (`Interactive Slider`).
+
+## Requirements
+
+- **Google Antigravity** (with MCP App / Plugins support)
+- **Node.js ≥ 20** (used to launch the MCP server)
+
+## Installation
+
+### Option 1: Download the Release ZIP (Recommended for most users)
+
+1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.3.0.zip`.
+2. Extract it into your Antigravity plugins directory:
+   - **Windows**: `%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
+   - **macOS / Linux**: `~/.gemini/config/plugins/antigravity-interactive-slider`
+   (Make sure `plugin.json`, `mcp_config.json`, `dist/`, `assets/`, and `skills/` sit directly inside that folder.)
+3. Open **Plugins Manager** in Antigravity and enable **`Antigravity Interactive Slider`** (after upgrading, **toggle it off and back on** or reload the window).
+
+### Option 2: Git Clone Quick Install (No build needed)
+
+Prebuilt `dist/` artifacts are already included in the repository:
+
+```bash
+git clone https://github.com/yutter2024/antigravity-interactive-slider.git
+cd antigravity-interactive-slider
+node scripts/install-plugin.mjs
+```
+
+### Option 3: Build & Test from Source
+
+```bash
+git clone https://github.com/yutter2024/antigravity-interactive-slider.git
+cd antigravity-interactive-slider
+npm install
+npm run build
+npm test
+npm run install-plugin
+```
+
+During development, you can set `AGY_GENUI_APP_HTML` to point at `dist/app.html` so the server reads updated UI assets without restarting. Because the Antigravity host may cache `ui://antigravity-interactive-slider/app.html`, toggle the plugin off/on in **Plugins Manager** or reload the window after reinstalling.
+
+## Security Design
+
+- **Strict Default CSP**: Zero external scripts, styles, fonts, or CDN requests.
+- **XSS Prevention**: UI uses safe DOM APIs and SVG `createElementNS` exclusively — never `innerHTML`.
+- **Safe Formula Engine**: `calculator` and reactive expressions run through a custom recursive-descent evaluator with no `eval` or `new Function`.
+- **Link & Path Validation**: Only `http:`, `https:`, and `mailto:` links are allowed; `board_id` is strictly sanitized against path traversal.
+- **Image Sandbox**: `safeImageSrc` and `media.mjs` block `http://`, `javascript:`, and `.svg`; local paths are resolved via `realpath` against allowlisted directories, verified by magic bytes, and capped at 512 KB per image.
+
+## License
+
+[MIT License](LICENSE)
