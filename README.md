@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml)
 
-为 **Google Antigravity** 打造的原生 **MCP App 插件**（SEP-1865 + Skill）。
+### 为 Google Antigravity 打造的原生 MCP App 插件（SEP-1865 + Skill）
 
 完全离线运行、零外部 CDN、亮暗主题实时同步，在对话内或侧边栏渲染可交互、可持久化、支持版本回滚与内嵌真实图片的看板。
 
@@ -69,14 +69,6 @@ npm run install-plugin
 ```
 
 开发调试时可设置环境变量 `AGY_GENUI_APP_HTML` 指向 `dist/app.html`，无需重启 Server 即可读取最新前端资源；注意 Antigravity 宿主可能会缓存 `ui://agy-genui/app.html`，更新安装后建议在 **Plugins Manager** 中关开一次插件或重载窗口。
-
-## 快速上手示例
-
-启用插件后，直接在 Antigravity 对话里说：
-
-- 「用 GenUI 看板帮我拆解 2000 元月预算，加一个滑块测算每月能存多少」
-- 「用 GenUI 闪卡和 7 天打卡条帮我做一组高频英语单词复习板」
-- 「查一下 XX 是谁，用带真实图片的 GenUI 看板整理时间线和核心资料」
 
 ## 安全设计
 
