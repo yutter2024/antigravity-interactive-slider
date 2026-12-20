@@ -1,14 +1,14 @@
-# AGY GenUI
+# Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/yutter2024/agy-genui/releases)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![CI](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml)
+[![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
 ### 为 Google Antigravity 打造的原生 MCP App 插件（SEP-1865 + Skill）
 
 完全离线运行、零外部 CDN、亮暗主题实时同步，在对话内或侧边栏渲染可交互、可持久化、支持版本回滚与内嵌真实图片的看板。
 
-![AGY GenUI 演示看板：月度预算与学习看板（示例数据）](assets/demo-preview.png)
+![Antigravity Interactive Slider 演示看板：月度预算与学习看板（示例数据）](assets/demo-preview.png)
 
 > *示例数据实机渲染截图（深色主题，同步支持宿主浅色主题）；滑块、预设、图表、打卡与清单均可实时交互并本地持久化。*
 
@@ -25,7 +25,7 @@
 - **全局响应式联动**：在 `genui_show` 顶层传入 `controls` 与 `presets`，任意 KPI、图表、表格、进度条、提示条均可使用 `"=表达式"` 随滑块 60fps 联动重算。
 - **原生安全配图（v0.3.0 新增）**：
   - `callout`（左侧肖像 + 双栏规格表 / 圆形头像）、`timeline`（缩略图 + 角标 + 比分/元数据）、`list`（头像/缩略图）、`text`（带图注配图）均支持 `image` 字段。
-  - 服务端 `media.mjs` 支持直接传入白名单目录内的本地图片路径（`~/.gemini/antigravity/brain/` 或 `plugin_data/agy-genui/assets/`），自动完成路径防穿越、扩展名白名单、文件魔数与 512 KB 上限校验，并转为离线 `data:` URI。
+  - 服务端 `media.mjs` 支持直接传入白名单目录内的本地图片路径（`~/.gemini/antigravity/brain/` 或 `plugin_data/antigravity-interactive-slider/assets/`），自动完成路径防穿越、扩展名白名单、文件魔数与 512 KB 上限校验，并转为离线 `data:` URI。
   - 图片加载失败优雅降级为「图片未加载」，不显示破图图标。
 - **版本历史与前后端一致性检测**：交互状态与最多 20 个历史版本原子写入 `${PLUGIN_DATA}/boards/`；若宿主缓存了旧版前端界面与新版 Server 不一致，看板顶部会自动提示重载插件。
 - **图表防截断（v0.3.0 修复）**：`hbar` 根据标签宽度动态调整左侧留白并按宽度省略，`pie` / `donut` 右侧图例自动避免撞上数值列。
@@ -40,35 +40,35 @@
 
 ### 方式一：下载 Release 压缩包（最简单，推荐普通用户）
 
-1. 前往 [Releases](https://github.com/yutter2024/agy-genui/releases/latest) 下载 `agy-genui-v0.3.0.zip`
+1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `agy-genui-v0.3.0.zip`（v0.3.0 历史发布包）
 2. 解压到你的 Antigravity 插件目录：
-   - **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-genui`
-   - **macOS / Linux**：`~/.gemini/config/plugins/agy-genui`
+   - **Windows**：`%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
+   - **macOS / Linux**：`~/.gemini/config/plugins/antigravity-interactive-slider`
    （确认解压后该目录下直接包含 `plugin.json`、`mcp_config.json`、`dist/`、`assets/`、`skills/`）
-3. 打开 Antigravity 的 **Plugins Manager**，启用 **`AGY GenUI`**（升级后请**关闭再重新开启**或重载窗口）。
+3. 打开 Antigravity 的 **Plugins Manager**，启用 **`Antigravity Interactive Slider`**（升级后请**关闭再重新开启**或重载窗口）。
 
 ### 方式二：Git 克隆一键安装（免编译）
 
 仓库已包含构建好的 `dist/`，直接克隆并运行安装脚本即可：
 
 ```bash
-git clone https://github.com/yutter2024/agy-genui.git
-cd agy-genui
+git clone https://github.com/yutter2024/antigravity-interactive-slider.git
+cd antigravity-interactive-slider
 node scripts/install-plugin.mjs
 ```
 
 ### 方式三：开发者从源码构建与测试
 
 ```bash
-git clone https://github.com/yutter2024/agy-genui.git
-cd agy-genui
+git clone https://github.com/yutter2024/antigravity-interactive-slider.git
+cd antigravity-interactive-slider
 npm install
 npm run build
 npm test
 npm run install-plugin
 ```
 
-开发调试时可设置环境变量 `AGY_GENUI_APP_HTML` 指向 `dist/app.html`，无需重启 Server 即可读取最新前端资源；注意 Antigravity 宿主可能会缓存 `ui://agy-genui/app.html`，更新安装后建议在 **Plugins Manager** 中关开一次插件或重载窗口。
+开发调试时可设置环境变量 `AGY_GENUI_APP_HTML` 指向 `dist/app.html`，无需重启 Server 即可读取最新前端资源；注意 Antigravity 宿主可能会缓存 `ui://antigravity-interactive-slider/app.html`，更新安装后建议在 **Plugins Manager** 中关开一次插件或重载窗口。
 
 ## 安全设计
 

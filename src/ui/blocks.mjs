@@ -1,5 +1,5 @@
 /**
- * Block renderers for agy-genui v0.2.
+ * Block renderers for antigravity-interactive-slider v0.2.
  * Supports reactive "=expr" bindings across KPIs, callouts, charts, progress, and tables
  * using safe evalFormula() — updating in place at 60fps without rebuilding sliders.
  */

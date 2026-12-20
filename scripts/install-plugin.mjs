@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const target = path.join(os.homedir(), ".gemini", "config", "plugins", "agy-genui");
+const target = path.join(os.homedir(), ".gemini", "config", "plugins", "antigravity-interactive-slider");
 
-const required = ["plugin.json", "mcp_config.json", "dist/server.mjs", "dist/app.html", "assets/logo.svg", "skills/agy-genui/SKILL.md"];
+const required = ["plugin.json", "mcp_config.json", "dist/server.mjs", "dist/app.html", "assets/logo.svg", "skills/antigravity-interactive-slider/SKILL.md"];
 for (const rel of required) {
   if (!fs.existsSync(path.join(root, rel))) {
     console.error(`Missing build artifact: ${rel}. Run npm run build first.`);
@@ -26,4 +26,4 @@ for (const dir of ["dist", "assets", "skills"]) {
   fs.cpSync(path.join(root, dir), dstDir, { recursive: true });
 }
 
-console.log(`Installed agy-genui plugin to: ${target}`);
+console.log(`Installed antigravity-interactive-slider plugin to: ${target}`);

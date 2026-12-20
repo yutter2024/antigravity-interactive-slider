@@ -1,5 +1,5 @@
 {
-  "name": "agy-genui",
+  "name": "antigravity-interactive-slider",
   "version": "0.3.0",
   "description": "Antigravity-native Generative UI plugin (MCP App + Skill).",
   "type": "module",
@@ -10,11 +10,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/yutter2024/agy-genui.git"
+    "url": "https://github.com/yutter2024/antigravity-interactive-slider.git"
   },
-  "homepage": "https://github.com/yutter2024/agy-genui#readme",
+  "homepage": "https://github.com/yutter2024/antigravity-interactive-slider#readme",
   "bugs": {
-    "url": "https://github.com/yutter2024/agy-genui/issues"
+    "url": "https://github.com/yutter2024/antigravity-interactive-slider/issues"
   },
   "scripts": {
     "build": "node build.mjs",

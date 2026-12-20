@@ -45,7 +45,7 @@ test("catalog validation and guide lookup", () => {
 });
 
 test("store versions, persists state, prevents traversal, and exports markdown/csv", () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agy-genui-test-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "antigravity-interactive-slider-test-"));
   try {
     const store = new BoardStore(tmp);
     const v1 = store.save({
@@ -91,12 +91,12 @@ test("store versions, persists state, prevents traversal, and exports markdown/c
 });
 
 test("MCP server bundle responds cleanly over stdio (tools, ui resource, persistence)", async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agy-genui-mcp-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "antigravity-interactive-slider-mcp-"));
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [path.join(root, "dist", "server.mjs"), "--data-dir", tmp],
   });
-  const client = new Client({ name: "agy-genui-test-client", version: "0.1.0" }, {});
+  const client = new Client({ name: "antigravity-interactive-slider-test-client", version: "0.1.0" }, {});
   try {
     await client.connect(transport);
     const tools = await client.listTools();
@@ -106,11 +106,11 @@ test("MCP server bundle responds cleanly over stdio (tools, ui resource, persist
     }
 
     const resList = await client.listResources();
-    const appRes = resList.resources.find((r) => r.uri === "ui://agy-genui/app.html");
-    assert.ok(appRes, "Missing ui://agy-genui/app.html resource");
+    const appRes = resList.resources.find((r) => r.uri === "ui://antigravity-interactive-slider/app.html");
+    assert.ok(appRes, "Missing ui://antigravity-interactive-slider/app.html resource");
     assert.equal(appRes.mimeType, "text/html;profile=mcp-app");
 
-    const htmlRes = await client.readResource({ uri: "ui://agy-genui/app.html" });
+    const htmlRes = await client.readResource({ uri: "ui://antigravity-interactive-slider/app.html" });
     const html = htmlRes.contents[0].text;
     assert.match(html, /<!doctype html>/i);
     assert.ok(html.length > 5000 && html.length < 10 * 1024 * 1024);
@@ -178,8 +178,8 @@ test("v0.3 image validation, safe resolver, and markdown export", () => {
   assert.equal(badImgBoard.errors.length, 3);
 
   // 2. Media resolver allowlist, magic-byte check, and size limit
-  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "agy-genui-media-"));
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "agy-genui-out-"));
+  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "antigravity-interactive-slider-media-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "antigravity-interactive-slider-out-"));
   try {
     const assetsDir = path.join(tmpData, "assets");
     fs.mkdirSync(assetsDir, { recursive: true });

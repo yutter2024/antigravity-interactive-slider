@@ -36755,7 +36755,7 @@ var VALID_TYPES = /* @__PURE__ */ new Set([
   "tabs",
   "text"
 ]);
-var MENU_TEXT = `agy-genui \u2014 Antigravity \u539F\u751F\u4EA4\u4E92\u770B\u677F\u79EF\u6728\u83DC\u5355\uFF08MCP App\uFF0C\u79BB\u7EBF\u79D2\u5F00\u3001\u652F\u6301\u6301\u4E45\u5316\u4E0E\u56DE\u804A\uFF09
+var MENU_TEXT = `antigravity-interactive-slider \u2014 Antigravity \u539F\u751F\u4EA4\u4E92\u770B\u677F\u79EF\u6728\u83DC\u5355\uFF08MCP App\uFF0C\u79BB\u7EBF\u79D2\u5F00\u3001\u652F\u6301\u6301\u4E45\u5316\u4E0E\u56DE\u804A\uFF09
 \u5DE5\u4F5C\u6D41\uFF1A\u5148\u4ECE\u4E0B\u9762\u9009\u79EF\u6728 -> \u8C03 genui_guide({ blocks: [...] }) \u53D6\u5B57\u6BB5\u4E0E\u793A\u4F8B -> \u8C03 genui_show({ title, blocks, board_id? }) \u6E32\u67D3\u5E76\u4FDD\u5B58\u3002
 \u539F\u4F4D\u66F4\u65B0\uFF1A\u4F20\u5DF2\u6709 board_id \u4F1A\u751F\u6210\u65B0\u7248\u672C\uFF08\u652F\u6301 UI \u56DE\u6EDA\u4E0E\u4FDD\u7559\u7528\u6237\u52FE\u9009/\u6ED1\u5757\u72B6\u6001\uFF09\u3002\u6253\u5F00\u770B\u677F\u5E93\u8C03 genui_boards\u3002
 \u54CD\u5E94\u5F0F\u8054\u52A8\uFF08v0.2 \u63A8\u8350\uFF01\uFF09\uFF1A\u5728 genui_show \u9876\u5C42\u4F20 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } \u4E0E presets: [{label,values:{...}}]\uFF0C\u4EFB\u610F\u79EF\u6728\u7684 KPI value/formula\u3001chart \u7684 items[].value \u6216 series[].formula\u3001table \u5355\u5143\u683C formula\u3001progress value\u3001callout \u90FD\u53EF\u4EE5\u7528 "=\u8868\u8FBE\u5F0F"\uFF08\u5982 "=2000-food_day*30"\uFF09\u5B9E\u65F6\u8054\u52A8\u91CD\u7B97\uFF01\u62D6\u52A8\u6ED1\u5757\u5168\u770B\u677F 60fps \u540C\u6B65\u53D8\u5316\u3002
@@ -37774,7 +37774,7 @@ function resolveLocalImage(raw, dataDir2, label = "image") {
   const realFile = fs.realpathSync(localPath);
   const roots = buildAllowedRoots(dataDir2);
   if (!roots.some((r) => isUnderDir(realFile, r))) {
-    throw new Error(`${label}: \u5B89\u5168\u9650\u5236\uFF1A\u4EC5\u5141\u8BB8\u8BFB\u53D6 ~/.gemini/antigravity/brain/ \u6216 plugin_data/agy-genui/assets/ \u4E0B\u7684\u56FE\u7247`);
+    throw new Error(`${label}: \u5B89\u5168\u9650\u5236\uFF1A\u4EC5\u5141\u8BB8\u8BFB\u53D6 ~/.gemini/antigravity/brain/ \u6216 plugin_data/antigravity-interactive-slider/assets/ \u4E0B\u7684\u56FE\u7247`);
   }
   const stat = fs.statSync(realFile);
   if (!stat.isFile()) {
@@ -38060,7 +38060,7 @@ var BoardStore = class {
 
 // src/server/index.mjs
 var __dirname = path3.dirname(fileURLToPath2(import.meta.url));
-var APP_URI = "ui://agy-genui/app.html";
+var APP_URI = "ui://antigravity-interactive-slider/app.html";
 function parseArgs(argv) {
   let dataDir2 = process.env.AGY_GENUI_DATA_DIR || "";
   for (let i = 0; i < argv.length; i++) {
@@ -38071,7 +38071,7 @@ function parseArgs(argv) {
     }
   }
   if (!dataDir2) {
-    dataDir2 = path3.join(os2.homedir(), ".gemini", "agy-genui-data");
+    dataDir2 = path3.join(os2.homedir(), ".gemini", "antigravity-interactive-slider-data");
   }
   return { dataDir: dataDir2 };
 }
@@ -38087,7 +38087,7 @@ function loadAppHtml() {
       return fs3.readFileSync(file2, "utf-8");
     }
   }
-  return `<!doctype html><html><body><p>agy-genui UI bundle (dist/app.html) not found. Run <code>npm run build</code>.</p></body></html>`;
+  return `<!doctype html><html><body><p>antigravity-interactive-slider UI bundle (dist/app.html) not found. Run <code>npm run build</code>.</p></body></html>`;
 }
 function textResult(text) {
   return { content: [{ type: "text", text }] };
@@ -38098,16 +38098,16 @@ function errorResult(text) {
 var { dataDir } = parseArgs(process.argv.slice(2));
 var store = new BoardStore(dataDir);
 var server = new McpServer({
-  name: "agy-genui",
+  name: "antigravity-interactive-slider",
   version: APP_VERSION
 });
 G(
   server,
-  "agy-genui-app",
+  "antigravity-interactive-slider-app",
   APP_URI,
   {
     title: "GenUI Boards",
-    description: "Interactive board renderer for agy-genui",
+    description: "Interactive board renderer for antigravity-interactive-slider",
     mimeType: L,
     _meta: {
       ui: {
@@ -38134,7 +38134,7 @@ server.registerTool(
   "genui_guide",
   {
     title: "\u67E5\u8BE2 GenUI \u79EF\u6728\u83DC\u5355\u4E0E Schema",
-    description: "\u6309\u9700\u67E5\u770B agy-genui \u652F\u6301\u7684\u4EA4\u4E92\u79EF\u6728\u3002\u4E0D\u4F20 blocks \u8FD4\u56DE\u7CBE\u7B80\u603B\u83DC\u5355\uFF1B\u4F20 blocks \u6570\u7EC4\u8FD4\u56DE\u6307\u5B9A\u79EF\u6728\u7684\u5B57\u6BB5\u4E0E JSON \u793A\u4F8B\u3002",
+    description: "\u6309\u9700\u67E5\u770B antigravity-interactive-slider \u652F\u6301\u7684\u4EA4\u4E92\u79EF\u6728\u3002\u4E0D\u4F20 blocks \u8FD4\u56DE\u7CBE\u7B80\u603B\u83DC\u5355\uFF1B\u4F20 blocks \u6570\u7EC4\u8FD4\u56DE\u6307\u5B9A\u79EF\u6728\u7684\u5B57\u6BB5\u4E0E JSON \u793A\u4F8B\u3002",
     inputSchema: {
       blocks: external_exports.array(external_exports.string()).optional().describe("\u8981\u67E5\u8BE2\u8BE6\u60C5\u7684\u79EF\u6728\u7C7B\u578B\u6570\u7EC4\uFF0C\u5982 ['kpis','chart','checklist']")
     }
@@ -38443,9 +38443,9 @@ j(
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`[agy-genui] MCP server started (dataDir=${dataDir})`);
+  console.error(`[antigravity-interactive-slider] MCP server started (dataDir=${dataDir})`);
 }
 main().catch((err) => {
-  console.error("[agy-genui] Fatal:", err);
+  console.error("[antigravity-interactive-slider] Fatal:", err);
   process.exit(1);
 });

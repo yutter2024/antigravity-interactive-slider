@@ -1,13 +1,13 @@
 {
-  "name": "agy-genui",
-  "displayName": "AGY GenUI",
+  "name": "antigravity-interactive-slider",
+  "displayName": "Antigravity Interactive Slider",
   "version": "0.3.0",
   "description": "Antigravity-native Generative UI plugin (MCP App + Skill): render consistent, theme-aware, offline interactive boards (charts, KPIs, tables, checklists, flashcards, calculators, forms, flows) with persistent state and follow-up actions.",
   "logo": "assets/logo.svg",
   "author": "Yutter",
   "suggestedPrompts": [
-    "用 GenUI 看板帮我拆解 2000 元月预算，加一个滑块测算每月能存多少",
-    "用 GenUI 闪卡和 7 天打卡条帮我做一组高频英语单词复习板",
-    "用 GenUI 流程图 + 分步讲解演示 MCP App 的工作原理"
+    "用交互看板帮我拆解 2000 元月预算，加一个滑块测算每月能存多少",
+    "用交互闪卡和 7 天打卡条帮我做一组高频英语单词复习板",
+    "用交互流程图 + 分步讲解演示 MCP App 的工作原理"
   ]
 }

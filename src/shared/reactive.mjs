@@ -1,5 +1,5 @@
 /**
- * Shared reactive expression helpers for agy-genui v0.2.
+ * Shared reactive expression helpers for antigravity-interactive-slider v0.2.
  * Allows KPIs, charts, progress, callouts, and tables to react live to board-level vars
  * using the safe recursive-descent evalFormula() (never eval / new Function).
  */

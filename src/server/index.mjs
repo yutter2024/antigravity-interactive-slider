@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * agy-genui MCP Server (stdio transport, SEP-1865 MCP App).
+ * antigravity-interactive-slider MCP Server (stdio transport, SEP-1865 MCP App).
  * Exposes genui_* tools to the model and app_* persistence tools to the UI iframe.
  */
 import fs from "node:fs";
@@ -21,7 +21,7 @@ import { resolveBoardImages } from "./media.mjs";
 import { BoardStore } from "./store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_URI = "ui://agy-genui/app.html";
+const APP_URI = "ui://antigravity-interactive-slider/app.html";
 
 function parseArgs(argv) {
   let dataDir = process.env.AGY_GENUI_DATA_DIR || "";
@@ -33,7 +33,7 @@ function parseArgs(argv) {
     }
   }
   if (!dataDir) {
-    dataDir = path.join(os.homedir(), ".gemini", "agy-genui-data");
+    dataDir = path.join(os.homedir(), ".gemini", "antigravity-interactive-slider-data");
   }
   return { dataDir };
 }
@@ -50,7 +50,7 @@ function loadAppHtml() {
       return fs.readFileSync(file, "utf-8");
     }
   }
-  return `<!doctype html><html><body><p>agy-genui UI bundle (dist/app.html) not found. Run <code>npm run build</code>.</p></body></html>`;
+  return `<!doctype html><html><body><p>antigravity-interactive-slider UI bundle (dist/app.html) not found. Run <code>npm run build</code>.</p></body></html>`;
 }
 
 function textResult(text) {
@@ -65,18 +65,18 @@ const { dataDir } = parseArgs(process.argv.slice(2));
 const store = new BoardStore(dataDir);
 
 const server = new McpServer({
-  name: "agy-genui",
+  name: "antigravity-interactive-slider",
   version: APP_VERSION,
 });
 
 // 1. UI Resource (single self-contained HTML bundle, strict default CSP)
 registerAppResource(
   server,
-  "agy-genui-app",
+  "antigravity-interactive-slider-app",
   APP_URI,
   {
     title: "GenUI Boards",
-    description: "Interactive board renderer for agy-genui",
+    description: "Interactive board renderer for antigravity-interactive-slider",
     mimeType: RESOURCE_MIME_TYPE,
     _meta: {
       ui: {
@@ -106,7 +106,7 @@ server.registerTool(
   {
     title: "查询 GenUI 积木菜单与 Schema",
     description:
-      "按需查看 agy-genui 支持的交互积木。不传 blocks 返回精简总菜单；传 blocks 数组返回指定积木的字段与 JSON 示例。",
+      "按需查看 antigravity-interactive-slider 支持的交互积木。不传 blocks 返回精简总菜单；传 blocks 数组返回指定积木的字段与 JSON 示例。",
     inputSchema: {
       blocks: z
         .array(z.string())
@@ -442,10 +442,10 @@ registerAppTool(
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`[agy-genui] MCP server started (dataDir=${dataDir})`);
+  console.error(`[antigravity-interactive-slider] MCP server started (dataDir=${dataDir})`);
 }
 
 main().catch((err) => {
-  console.error("[agy-genui] Fatal:", err);
+  console.error("[antigravity-interactive-slider] Fatal:", err);
   process.exit(1);
 });

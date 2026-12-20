@@ -1,5 +1,5 @@
 /**
- * agy-genui MCP App entrypoint (v0.2):
+ * antigravity-interactive-slider MCP App entrypoint (v0.2):
  * - Reactive board-level controls dock + scenario presets
  * - Zero-jank in-place updates (never rebuilds sliders while dragging)
  * - Ask-AI button carrying exact live slider parameters
@@ -16,7 +16,7 @@ import { resolveVars } from "../shared/reactive.mjs";
 import { createSliderControl, renderBlocks } from "./blocks.mjs";
 import { copyText, downloadText, h, toast } from "./dom.mjs";
 
-const app = new App({ name: "agy-genui", version: APP_VERSION }, {});
+const app = new App({ name: "antigravity-interactive-slider", version: APP_VERSION }, {});
 
 let hostCaps = {};
 let currentView = { mode: "empty", board: null, state: {}, boards: [], serverVersion: "" };
@@ -348,7 +348,7 @@ function renderBoard(root) {
   const mismatchBanner =
     currentView.serverVersion && currentView.serverVersion !== APP_VERSION
       ? h("div", { class: "callout callout-warning", style: { marginBottom: "10px", fontSize: "12px" } },
-          `检测到前后端版本不一致（UI v${APP_VERSION} vs Server v${currentView.serverVersion}），请在 Plugins Manager 重载 agy-genui 插件。`
+          `检测到前后端版本不一致（UI v${APP_VERSION} vs Server v${currentView.serverVersion}），请在 Plugins Manager 重载 antigravity-interactive-slider 插件。`
         )
       : null;
 
@@ -364,7 +364,7 @@ function renderBoard(root) {
           versionSelect,
           restoreBtn,
           ctxBtn,
-          h("button", { class: "btn btn-sm", onClick: () => openExportModal(board, state), title: `AGY GenUI v${APP_VERSION}` }, "导出"),
+          h("button", { class: "btn btn-sm", onClick: () => openExportModal(board, state), title: `Antigravity Interactive Slider v${APP_VERSION}` }, "导出"),
           h("button", { class: "btn btn-sm", onClick: openLibrary }, "看板库")
         )
       ),

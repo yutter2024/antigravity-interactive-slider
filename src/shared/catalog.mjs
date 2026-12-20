@@ -1,5 +1,5 @@
 /**
- * Shared block catalog, concise menu, guide lookup, and validator for agy-genui.
+ * Shared block catalog, concise menu, guide lookup, and validator for antigravity-interactive-slider.
  * Used by both the MCP server (validation + genui_guide) and UI renderer.
  */
 
@@ -18,7 +18,7 @@ export const VALID_TYPES = new Set([
   "callout", "source", "section", "columns", "row", "grid", "tabs", "text",
 ]);
 
-export const MENU_TEXT = `agy-genui — Antigravity 原生交互看板积木菜单（MCP App，离线秒开、支持持久化与回聊）
+export const MENU_TEXT = `antigravity-interactive-slider — Antigravity 原生交互看板积木菜单（MCP App，离线秒开、支持持久化与回聊）
 工作流：先从下面选积木 -> 调 genui_guide({ blocks: [...] }) 取字段与示例 -> 调 genui_show({ title, blocks, board_id? }) 渲染并保存。
 原位更新：传已有 board_id 会生成新版本（支持 UI 回滚与保留用户勾选/滑块状态）。打开看板库调 genui_boards。
 响应式联动（v0.2 推荐！）：在 genui_show 顶层传 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } 与 presets: [{label,values:{...}}]，任意积木的 KPI value/formula、chart 的 items[].value 或 series[].formula、table 单元格 formula、progress value、callout 都可以用 "=表达式"（如 "=2000-food_day*30"）实时联动重算！拖动滑块全看板 60fps 同步变化。

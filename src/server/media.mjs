@@ -1,5 +1,5 @@
 /**
- * Safe server-side image resolver for agy-genui.
+ * Safe server-side image resolver for antigravity-interactive-slider.
  * Converts allowlisted local image files (file:///... or absolute paths under
  * ~/.gemini/antigravity/brain/ or <dataDir>/assets/) into compact data: URIs
  * so boards stay 100% offline, CSP-safe, and free of LLM base64 transcription.
@@ -92,7 +92,7 @@ export function resolveLocalImage(raw, dataDir, label = "image") {
   const realFile = fs.realpathSync(localPath);
   const roots = buildAllowedRoots(dataDir);
   if (!roots.some((r) => isUnderDir(realFile, r))) {
-    throw new Error(`${label}: 安全限制：仅允许读取 ~/.gemini/antigravity/brain/ 或 plugin_data/agy-genui/assets/ 下的图片`);
+    throw new Error(`${label}: 安全限制：仅允许读取 ~/.gemini/antigravity/brain/ 或 plugin_data/antigravity-interactive-slider/assets/ 下的图片`);
   }
   const stat = fs.statSync(realFile);
   if (!stat.isFile()) {
