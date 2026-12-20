@@ -37687,7 +37687,7 @@ function renderBlock(block, state, idx) {
   return out.filter(Boolean).join("\n");
 }
 function boardToMarkdown(board, state = {}) {
-  const parts = [`# ${board.title || "GenUI \u770B\u677F"}`];
+  const parts = [`# ${board.title || "\u4EA4\u4E92\u770B\u677F"}`];
   if (board.subtitle) parts.push(`> ${board.subtitle}`);
   if (board.controls?.inputs?.length) {
     const saved = state?.calcs?.__board__ || {};
@@ -38106,7 +38106,7 @@ G(
   "antigravity-interactive-slider-app",
   APP_URI,
   {
-    title: "GenUI Boards",
+    title: "Interactive Slider",
     description: "Interactive board renderer for antigravity-interactive-slider",
     mimeType: L,
     _meta: {
@@ -38133,7 +38133,7 @@ G(
 server.registerTool(
   "genui_guide",
   {
-    title: "\u67E5\u8BE2 GenUI \u79EF\u6728\u83DC\u5355\u4E0E Schema",
+    title: "\u67E5\u8BE2\u4EA4\u4E92\u79EF\u6728\u83DC\u5355\u4E0E Schema",
     description: "\u6309\u9700\u67E5\u770B antigravity-interactive-slider \u652F\u6301\u7684\u4EA4\u4E92\u79EF\u6728\u3002\u4E0D\u4F20 blocks \u8FD4\u56DE\u7CBE\u7B80\u603B\u83DC\u5355\uFF1B\u4F20 blocks \u6570\u7EC4\u8FD4\u56DE\u6307\u5B9A\u79EF\u6728\u7684\u5B57\u6BB5\u4E0E JSON \u793A\u4F8B\u3002",
     inputSchema: {
       blocks: external_exports.array(external_exports.string()).optional().describe("\u8981\u67E5\u8BE2\u8BE6\u60C5\u7684\u79EF\u6728\u7C7B\u578B\u6570\u7EC4\uFF0C\u5982 ['kpis','chart','checklist']")
@@ -38144,7 +38144,7 @@ server.registerTool(
 server.registerTool(
   "genui_list_boards",
   {
-    title: "\u5217\u51FA\u5DF2\u4FDD\u5B58\u7684 GenUI \u770B\u677F",
+    title: "\u5217\u51FA\u5DF2\u4FDD\u5B58\u7684\u4EA4\u4E92\u770B\u677F",
     description: "\u8FD4\u56DE\u6240\u6709\u5DF2\u6301\u4E45\u5316\u4FDD\u5B58\u7684\u770B\u677F\u6458\u8981\uFF08id\u3001\u6807\u9898\u3001\u5F53\u524D\u7248\u672C\u3001\u66F4\u65B0\u65F6\u95F4\uFF09\u3002",
     inputSchema: {}
   },
@@ -38161,7 +38161,7 @@ ${lines.join("\n")}`);
 server.registerTool(
   "genui_get_board",
   {
-    title: "\u8BFB\u53D6 GenUI \u770B\u677F\u5185\u5BB9\u4E0E\u4EA4\u4E92\u72B6\u6001",
+    title: "\u8BFB\u53D6\u4EA4\u4E92\u770B\u677F\u5185\u5BB9\u4E0E\u4EA4\u4E92\u72B6\u6001",
     description: "\u8BFB\u53D6\u6307\u5B9A\u770B\u677F\u7684 JSON \u5B9A\u4E49\u53CA\u7528\u6237\u5DF2\u4FDD\u5B58\u7684\u52FE\u9009/\u6ED1\u5757/\u95EA\u5361/\u8868\u5355\u72B6\u6001\uFF0C\u4FBF\u4E8E\u539F\u4F4D\u66F4\u65B0\u3002",
     inputSchema: {
       board_id: external_exports.string().describe("\u770B\u677F ID"),
@@ -38181,7 +38181,7 @@ server.registerTool(
 server.registerTool(
   "genui_export_markdown",
   {
-    title: "\u5BFC\u51FA GenUI \u770B\u677F\u4E3A Markdown",
+    title: "\u5BFC\u51FA\u4EA4\u4E92\u770B\u677F\u4E3A Markdown",
     description: "\u5C06\u6307\u5B9A\u770B\u677F\uFF08\u542B\u5F53\u524D\u52FE\u9009\u72B6\u6001\u4E0E\u8BA1\u7B97\u5668\u53C2\u6570\uFF09\u5BFC\u51FA\u4E3A Markdown \u6587\u672C\u3002",
     inputSchema: {
       board_id: external_exports.string().describe("\u770B\u677F ID")
@@ -38201,7 +38201,7 @@ j(
   server,
   "genui_show",
   {
-    title: "\u6E32\u67D3\u4EA4\u4E92\u5F0F GenUI \u770B\u677F",
+    title: "\u6E32\u67D3\u4EA4\u4E92\u5F0F\u770B\u677F",
     description: "\u5728\u5BF9\u8BDD\u4E2D\u5185\u5D4C\u6E32\u67D3\u7ED3\u6784\u5316\u4EA4\u4E92\u770B\u677F\uFF08KPI\u3001SVG \u56FE\u8868\u3001\u8868\u683C\u3001\u6E05\u5355\u3001\u65F6\u95F4\u7EBF\u3001\u95EA\u5361\u3001\u8BA1\u7B97\u5668\u3001\u8868\u5355\u3001\u6D41\u7A0B\u56FE\u3001\u8FFD\u95EE\u6309\u94AE\u7B49\uFF09\uFF0C\u5E76\u81EA\u52A8\u4FDD\u5B58\u7248\u672C\u5386\u53F2\u4E0E\u72B6\u6001\u3002\u4F20\u5DF2\u6709 board_id \u53EF\u539F\u4F4D\u66F4\u65B0\u5E76\u4FDD\u7559\u7528\u6237\u52FE\u9009/\u6ED1\u5757\u8FDB\u5EA6\u3002",
     inputSchema: {
       title: external_exports.string().describe("\u770B\u677F\u6807\u9898"),
@@ -38263,8 +38263,8 @@ j(
   server,
   "genui_boards",
   {
-    title: "GenUI Boards",
-    description: "\u5728\u53F3\u4FA7\u8FB9\u680F\u6216\u5168\u5C40\u89C6\u56FE\u4E2D\u6253\u5F00 GenUI \u770B\u677F\u5E93\uFF0C\u6D4F\u89C8\u3001\u5207\u6362\u3001\u6062\u590D\u5386\u53F2\u7248\u672C\u6216\u7BA1\u7406\u5DF2\u4FDD\u5B58\u7684\u770B\u677F\u3002",
+    title: "Interactive Slider",
+    description: "\u5728\u53F3\u4FA7\u8FB9\u680F\u6216\u5168\u5C40\u89C6\u56FE\u4E2D\u6253\u5F00 Interactive Slider \u770B\u677F\u5E93\uFF0C\u6D4F\u89C8\u3001\u5207\u6362\u3001\u6062\u590D\u5386\u53F2\u7248\u672C\u6216\u7BA1\u7406\u5DF2\u4FDD\u5B58\u7684\u770B\u677F\u3002",
     inputSchema: {
       board_id: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u76F4\u63A5\u6253\u5F00\u6307\u5B9A\u770B\u677F")
     },
@@ -38274,8 +38274,8 @@ j(
       },
       "com.google.antigravity/ui": {
         entrypoints: [
-          { type: "aux_pane", title: "GenUI Boards" },
-          { type: "global", title: "GenUI Boards" }
+          { type: "aux_pane", title: "Interactive Slider" },
+          { type: "global", title: "Interactive Slider" }
         ]
       }
     }
@@ -38306,7 +38306,7 @@ j(
       content: [
         {
           type: "text",
-          text: boards.length ? `\u5DF2\u6253\u5F00 GenUI \u770B\u677F\u5E93\uFF08\u5171 ${boards.length} \u4E2A\u770B\u677F\uFF09\u3002` : "\u5DF2\u6253\u5F00 GenUI \u770B\u677F\u5E93\uFF08\u5F53\u524D\u6682\u65E0\u5DF2\u4FDD\u5B58\u770B\u677F\uFF09\u3002"
+          text: boards.length ? `\u5DF2\u6253\u5F00 Interactive Slider \u770B\u677F\u5E93\uFF08\u5171 ${boards.length} \u4E2A\u770B\u677F\uFF09\u3002` : "\u5DF2\u6253\u5F00 Interactive Slider \u770B\u677F\u5E93\uFF08\u5F53\u524D\u6682\u65E0\u5DF2\u4FDD\u5B58\u770B\u677F\uFF09\u3002"
         }
       ],
       structuredContent: {

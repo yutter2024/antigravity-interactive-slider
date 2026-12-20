@@ -75,7 +75,7 @@ registerAppResource(
   "antigravity-interactive-slider-app",
   APP_URI,
   {
-    title: "GenUI Boards",
+    title: "Interactive Slider",
     description: "Interactive board renderer for antigravity-interactive-slider",
     mimeType: RESOURCE_MIME_TYPE,
     _meta: {
@@ -104,7 +104,7 @@ registerAppResource(
 server.registerTool(
   "genui_guide",
   {
-    title: "查询 GenUI 积木菜单与 Schema",
+    title: "查询交互积木菜单与 Schema",
     description:
       "按需查看 antigravity-interactive-slider 支持的交互积木。不传 blocks 返回精简总菜单；传 blocks 数组返回指定积木的字段与 JSON 示例。",
     inputSchema: {
@@ -120,7 +120,7 @@ server.registerTool(
 server.registerTool(
   "genui_list_boards",
   {
-    title: "列出已保存的 GenUI 看板",
+    title: "列出已保存的交互看板",
     description: "返回所有已持久化保存的看板摘要（id、标题、当前版本、更新时间）。",
     inputSchema: {},
   },
@@ -137,7 +137,7 @@ server.registerTool(
 server.registerTool(
   "genui_get_board",
   {
-    title: "读取 GenUI 看板内容与交互状态",
+    title: "读取交互看板内容与交互状态",
     description: "读取指定看板的 JSON 定义及用户已保存的勾选/滑块/闪卡/表单状态，便于原位更新。",
     inputSchema: {
       board_id: z.string().describe("看板 ID"),
@@ -158,7 +158,7 @@ server.registerTool(
 server.registerTool(
   "genui_export_markdown",
   {
-    title: "导出 GenUI 看板为 Markdown",
+    title: "导出交互看板为 Markdown",
     description: "将指定看板（含当前勾选状态与计算器参数）导出为 Markdown 文本。",
     inputSchema: {
       board_id: z.string().describe("看板 ID"),
@@ -180,7 +180,7 @@ registerAppTool(
   server,
   "genui_show",
   {
-    title: "渲染交互式 GenUI 看板",
+    title: "渲染交互式看板",
     description:
       "在对话中内嵌渲染结构化交互看板（KPI、SVG 图表、表格、清单、时间线、闪卡、计算器、表单、流程图、追问按钮等），并自动保存版本历史与状态。传已有 board_id 可原位更新并保留用户勾选/滑块进度。",
     inputSchema: {
@@ -252,8 +252,8 @@ registerAppTool(
   server,
   "genui_boards",
   {
-    title: "GenUI Boards",
-    description: "在右侧边栏或全局视图中打开 GenUI 看板库，浏览、切换、恢复历史版本或管理已保存的看板。",
+    title: "Interactive Slider",
+    description: "在右侧边栏或全局视图中打开 Interactive Slider 看板库，浏览、切换、恢复历史版本或管理已保存的看板。",
     inputSchema: {
       board_id: z.string().optional().describe("可选：直接打开指定看板"),
     },
@@ -263,8 +263,8 @@ registerAppTool(
       },
       "com.google.antigravity/ui": {
         entrypoints: [
-          { type: "aux_pane", title: "GenUI Boards" },
-          { type: "global", title: "GenUI Boards" },
+          { type: "aux_pane", title: "Interactive Slider" },
+          { type: "global", title: "Interactive Slider" },
         ],
       },
     },
@@ -296,8 +296,8 @@ registerAppTool(
         {
           type: "text",
           text: boards.length
-            ? `已打开 GenUI 看板库（共 ${boards.length} 个看板）。`
-            : "已打开 GenUI 看板库（当前暂无已保存看板）。",
+            ? `已打开 Interactive Slider 看板库（共 ${boards.length} 个看板）。`
+            : "已打开 Interactive Slider 看板库（当前暂无已保存看板）。",
         },
       ],
       structuredContent: {

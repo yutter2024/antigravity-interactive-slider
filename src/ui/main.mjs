@@ -282,7 +282,7 @@ function renderLibrary(root) {
   root.replaceChildren(
     h("div", { class: "shell" },
       h("header", { class: "board-header" },
-        h("div", { class: "board-title-wrap" }, h("h1", { class: "board-title" }, "GenUI 看板库"), h("p", { class: "board-sub" }, `已保存 ${(currentView.boards || []).length} 个持久化看板（纯本地存储）`)),
+        h("div", { class: "board-title-wrap" }, h("h1", { class: "board-title" }, "Interactive Slider 看板库"), h("p", { class: "board-sub" }, `已保存 ${(currentView.boards || []).length} 个持久化看板（纯本地存储）`)),
         h("div", { class: "toolbar" }, search, h("button", { class: "btn", onClick: openLibrary }, "刷新"))
       ),
       grid

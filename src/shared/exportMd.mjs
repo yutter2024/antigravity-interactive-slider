@@ -188,7 +188,7 @@ function renderBlock(block, state, idx) {
 }
 
 export function boardToMarkdown(board, state = {}) {
-  const parts = [`# ${board.title || "GenUI 看板"}`];
+  const parts = [`# ${board.title || "交互看板"}`];
   if (board.subtitle) parts.push(`> ${board.subtitle}`);
   if (board.controls?.inputs?.length) {
     const saved = state?.calcs?.__board__ || {};

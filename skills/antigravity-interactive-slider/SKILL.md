@@ -36,5 +36,5 @@ description: Render consistent, interactive, persistent boards in Antigravity vi
   - 图表标签保持简洁：`hbar` / `pie` / `donut` 标签尽量 ≤ 8 个汉字。
 - **插件更新提醒**：Antigravity 宿主会缓存 `ui://antigravity-interactive-slider/app.html`；升级并重新安装 `antigravity-interactive-slider` 后，**必须提示用户关闭再开启插件或重载窗口**（UI 在检测到前后端版本不一致时也会顶部黄条提示）。
 - **看板管理**：
-  - `genui_boards`：在右侧边栏或全局栏打开 **GenUI Boards** 看板库
+  - `genui_boards`：在右侧边栏或全局栏打开 **Interactive Slider** 看板库
   - `genui_list_boards` / `genui_get_board` / `genui_export_markdown`：查询与导出纯文本状态
