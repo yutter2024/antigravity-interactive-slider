@@ -1,0 +1,32 @@
+{
+  "name": "agy-genui",
+  "version": "0.3.0",
+  "description": "Antigravity-native Generative UI plugin (MCP App + Skill) inspired by sagarmainkar/hermes-genui.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yutter2024/agy-genui.git"
+  },
+  "homepage": "https://github.com/yutter2024/agy-genui#readme",
+  "bugs": {
+    "url": "https://github.com/yutter2024/agy-genui/issues"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "install-plugin": "node scripts/install-plugin.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "latest",
+    "@modelcontextprotocol/sdk": "latest",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "latest"
+  }
+}

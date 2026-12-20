@@ -1,0 +1,91 @@
+# AGY GenUI
+
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/yutter2024/agy-genui/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/agy-genui/actions/workflows/ci.yml)
+
+参考 [sagarmainkar/hermes-genui](https://github.com/sagarmainkar/hermes-genui) 为 **Google Antigravity** 打造的原生 **MCP App 插件**（SEP-1865 + Skill）。
+
+完全离线运行、零外部 CDN、亮暗主题实时同步，在对话内或侧边栏渲染可交互、可持久化、支持版本回滚与内嵌真实图片的看板。
+
+## 核心特性（v0.3.0）
+
+- **零外网依赖、开箱秒开**：仓库已预构建单文件自包含 HTML（`dist/app.html`）+ 单文件 Node MCP Server（`dist/server.mjs`），无需任何外部 CDN，普通用户安装免 `npm install`。
+- **亮暗主题实时同步**：跟随宿主 `styles.variables` 与 `theme` 自动切换，包含 SVG 图表配色。
+- **27 种交互积木**：
+  - **数据**：`kpis`、`chart`（line / bar / hbar / area / stacked / pie / donut / scatter / waterfall / histogram）、`table`（排序 / 搜索 / 分页 / 总计 / 勾选回聊 / 导出 CSV）、`heatmap`、`progress`（条形 / 圆环）、`streak`、`list`
+  - **计划**：`timeline`、`checklist`（完成 / 阻塞 / 新增持久化）、`upnext`、`calendar`
+  - **讲解**：`flow` + `steps`（双向节点高亮联动）、`layers`、`flip`（3D 翻面闪卡 + 已掌握进度持久化）
+  - **交互**：`calculator`（安全公式引擎，禁用 `eval`，滑块 + 联动曲线）、`form`（草稿持久化 + 回聊提交）、`actions`、`tiles`
+  - **排版**：`callout`、`source`、`text`、`section`（可折叠）、`columns`、`row`、`grid`、`tabs`
+- **全局响应式联动**：在 `genui_show` 顶层传入 `controls` 与 `presets`，任意 KPI、图表、表格、进度条、提示条均可使用 `"=表达式"` 随滑块 60fps 联动重算。
+- **原生安全配图（v0.3.0 新增）**：
+  - `callout`（左侧肖像 + 双栏规格表 / 圆形头像）、`timeline`（缩略图 + 角标 + 比分/元数据）、`list`（头像/缩略图）、`text`（带图注配图）均支持 `image` 字段。
+  - 服务端 `media.mjs` 支持直接传入白名单目录内的本地图片路径（`~/.gemini/antigravity/brain/` 或 `plugin_data/agy-genui/assets/`），自动完成路径防穿越、扩展名白名单、文件魔数与 512 KB 上限校验，并转为离线 `data:` URI。
+  - 图片加载失败优雅降级为「图片未加载」，不显示破图图标。
+- **版本历史与前后端一致性检测**：交互状态与最多 20 个历史版本原子写入 `${PLUGIN_DATA}/boards/`；若宿主缓存了旧版前端界面与新版 Server 不一致，看板顶部会自动提示重载插件。
+- **图表防截断（v0.3.0 修复）**：`hbar` 根据标签宽度动态调整左侧留白并按宽度省略，`pie` / `donut` 右侧图例自动避免撞上数值列。
+- **双入口**：对话内嵌（`genui_show`）+ 右侧边栏 / 左侧全局看板库（`GenUI Boards`）。
+
+## 环境要求
+
+- **Google Antigravity**（支持 MCP App / Plugins）
+- **Node.js ≥ 20**（MCP Server 使用 `node` 启动）
+
+## 安装方式（任选其一）
+
+### 方式一：下载 Release 压缩包（最简单，推荐普通用户）
+
+1. 前往 [Releases](https://github.com/yutter2024/agy-genui/releases/latest) 下载 `agy-genui-v0.3.0.zip`
+2. 解压到你的 Antigravity 插件目录：
+   - **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-genui`
+   - **macOS / Linux**：`~/.gemini/config/plugins/agy-genui`
+   （确认解压后该目录下直接包含 `plugin.json`、`mcp_config.json`、`dist/`、`assets/`、`skills/`）
+3. 打开 Antigravity 的 **Plugins Manager**，启用 **`AGY GenUI`**（升级后请**关闭再重新开启**或重载窗口）。
+
+### 方式二：Git 克隆一键安装（免编译）
+
+仓库已包含构建好的 `dist/`，直接克隆并运行安装脚本即可：
+
+```bash
+git clone https://github.com/yutter2024/agy-genui.git
+cd agy-genui
+node scripts/install-plugin.mjs
+```
+
+### 方式三：开发者从源码构建与测试
+
+```bash
+git clone https://github.com/yutter2024/agy-genui.git
+cd agy-genui
+npm install
+npm run build
+npm test
+npm run install-plugin
+```
+
+开发调试时可设置环境变量 `AGY_GENUI_APP_HTML` 指向 `dist/app.html`，无需重启 Server 即可读取最新前端资源；注意 Antigravity 宿主可能会缓存 `ui://agy-genui/app.html`，更新安装后建议在 **Plugins Manager** 中关开一次插件或重载窗口。
+
+## 快速上手示例
+
+启用插件后，直接在 Antigravity 对话里说：
+
+- 「用 GenUI 看板帮我拆解 2000 元月预算，加一个滑块测算每月能存多少」
+- 「用 GenUI 闪卡和 7 天打卡条帮我做一组高频英语单词复习板」
+- 「查一下 XX 是谁，用带真实图片的 GenUI 看板整理时间线和核心资料」
+
+## 安全设计
+
+- **默认严格 CSP**：无外部脚本、样式、字体或 CDN 请求
+- **防 XSS**：前端全部使用安全 DOM API 与 SVG `createElementNS`，不拼装 `innerHTML`
+- **安全公式引擎**：`calculator` 与响应式表达式使用手写递归下降求值器，禁用 `eval` / `new Function`
+- **链接与路径校验**：仅放行 `http:` / `https:` / `mailto:` 链接；`board_id` 严格过滤防止路径穿越
+- **图片安全沙箱**：`safeImageSrc` 与 `media.mjs` 禁用 `http://`、`javascript:` 与 `.svg`；本地路径通过 `realpath` 限制在白名单目录内，并执行魔数校验与 512 KB 单图大小上限
+
+## 致谢
+
+设计灵感来自 [sagarmainkar/hermes-genui](https://github.com/sagarmainkar/hermes-genui)。
+
+## 开源协议
+
+[MIT License](LICENSE)

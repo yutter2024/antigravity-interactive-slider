@@ -1,0 +1,451 @@
+#!/usr/bin/env node
+/**
+ * agy-genui MCP Server (stdio transport, SEP-1865 MCP App).
+ * Exposes genui_* tools to the model and app_* persistence tools to the UI iframe.
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  RESOURCE_MIME_TYPE,
+  registerAppResource,
+  registerAppTool,
+} from "@modelcontextprotocol/ext-apps/server";
+import { z } from "zod";
+import { APP_VERSION, countBlocks, getGuideText, validateBoard } from "../shared/catalog.mjs";
+import { boardToMarkdown } from "../shared/exportMd.mjs";
+import { resolveBoardImages } from "./media.mjs";
+import { BoardStore } from "./store.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const APP_URI = "ui://agy-genui/app.html";
+
+function parseArgs(argv) {
+  let dataDir = process.env.AGY_GENUI_DATA_DIR || "";
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--data-dir" && argv[i + 1]) {
+      dataDir = argv[++i];
+    } else if (argv[i].startsWith("--data-dir=")) {
+      dataDir = argv[i].slice("--data-dir=".length);
+    }
+  }
+  if (!dataDir) {
+    dataDir = path.join(os.homedir(), ".gemini", "agy-genui-data");
+  }
+  return { dataDir };
+}
+
+function loadAppHtml() {
+  const override = process.env.AGY_GENUI_APP_HTML;
+  const candidates = [
+    override,
+    path.join(__dirname, "app.html"),
+    path.join(__dirname, "..", "..", "dist", "app.html"),
+  ].filter(Boolean);
+  for (const file of candidates) {
+    if (fs.existsSync(file)) {
+      return fs.readFileSync(file, "utf-8");
+    }
+  }
+  return `<!doctype html><html><body><p>agy-genui UI bundle (dist/app.html) not found. Run <code>npm run build</code>.</p></body></html>`;
+}
+
+function textResult(text) {
+  return { content: [{ type: "text", text }] };
+}
+
+function errorResult(text) {
+  return { isError: true, content: [{ type: "text", text }] };
+}
+
+const { dataDir } = parseArgs(process.argv.slice(2));
+const store = new BoardStore(dataDir);
+
+const server = new McpServer({
+  name: "agy-genui",
+  version: APP_VERSION,
+});
+
+// 1. UI Resource (single self-contained HTML bundle, strict default CSP)
+registerAppResource(
+  server,
+  "agy-genui-app",
+  APP_URI,
+  {
+    title: "GenUI Boards",
+    description: "Interactive board renderer for agy-genui",
+    mimeType: RESOURCE_MIME_TYPE,
+    _meta: {
+      ui: {
+        prefersBorder: false,
+      },
+    },
+  },
+  async () => ({
+    contents: [
+      {
+        uri: APP_URI,
+        mimeType: RESOURCE_MIME_TYPE,
+        text: loadAppHtml(),
+        _meta: {
+          ui: {
+            prefersBorder: false,
+          },
+        },
+      },
+    ],
+  })
+);
+
+// 2. Model-only lightweight tools (guide, list, inspect, export)
+server.registerTool(
+  "genui_guide",
+  {
+    title: "查询 GenUI 积木菜单与 Schema",
+    description:
+      "按需查看 agy-genui 支持的交互积木。不传 blocks 返回精简总菜单；传 blocks 数组返回指定积木的字段与 JSON 示例。",
+    inputSchema: {
+      blocks: z
+        .array(z.string())
+        .optional()
+        .describe("要查询详情的积木类型数组，如 ['kpis','chart','checklist']"),
+    },
+  },
+  async ({ blocks }) => textResult(getGuideText(blocks || []))
+);
+
+server.registerTool(
+  "genui_list_boards",
+  {
+    title: "列出已保存的 GenUI 看板",
+    description: "返回所有已持久化保存的看板摘要（id、标题、当前版本、更新时间）。",
+    inputSchema: {},
+  },
+  async () => {
+    const boards = store.list();
+    if (!boards.length) return textResult("暂无已保存看板。");
+    const lines = boards.map(
+      (b) => `- \`${b.id}\` | ${b.title} | v${b.currentVersion} (${b.blockCount} blocks) | ${b.updatedAt.slice(0, 16).replace("T", " ")}`
+    );
+    return textResult(`共 ${boards.length} 个看板：\n${lines.join("\n")}`);
+  }
+);
+
+server.registerTool(
+  "genui_get_board",
+  {
+    title: "读取 GenUI 看板内容与交互状态",
+    description: "读取指定看板的 JSON 定义及用户已保存的勾选/滑块/闪卡/表单状态，便于原位更新。",
+    inputSchema: {
+      board_id: z.string().describe("看板 ID"),
+      version: z.number().int().positive().optional().describe("可选历史版本号"),
+    },
+  },
+  async ({ board_id, version }) => {
+    try {
+      const data = store.get(board_id, version);
+      if (!data) return errorResult(`未找到看板：${board_id}`);
+      return textResult(JSON.stringify(data, null, 2));
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+server.registerTool(
+  "genui_export_markdown",
+  {
+    title: "导出 GenUI 看板为 Markdown",
+    description: "将指定看板（含当前勾选状态与计算器参数）导出为 Markdown 文本。",
+    inputSchema: {
+      board_id: z.string().describe("看板 ID"),
+    },
+  },
+  async ({ board_id }) => {
+    try {
+      const data = store.get(board_id);
+      if (!data) return errorResult(`未找到看板：${board_id}`);
+      return textResult(boardToMarkdown(data.board, data.state));
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+// 3. Inline interactive board tool
+registerAppTool(
+  server,
+  "genui_show",
+  {
+    title: "渲染交互式 GenUI 看板",
+    description:
+      "在对话中内嵌渲染结构化交互看板（KPI、SVG 图表、表格、清单、时间线、闪卡、计算器、表单、流程图、追问按钮等），并自动保存版本历史与状态。传已有 board_id 可原位更新并保留用户勾选/滑块进度。",
+    inputSchema: {
+      title: z.string().describe("看板标题"),
+      subtitle: z.string().optional().describe("一句话副标题或核心结论"),
+      controls: z
+        .record(z.string(), z.unknown())
+        .optional()
+        .describe("可选全局响应式参数栏 { title?, inputs: [{key,label,min,max,step?,value,unit?}], currency?, askLabel?, askPrefix? }；其他积木可用 '=表达式' 实时联动！"),
+      presets: z
+        .array(z.record(z.string(), z.unknown()))
+        .optional()
+        .describe("可选场景预设药丸 [{ label, desc?, values: { [key]: number } }]"),
+      blocks: z
+        .array(z.record(z.string(), z.unknown()))
+        .describe("积木 JSON 数组（请先用 genui_guide 查看所需积木的字段格式）"),
+      board_id: z.string().optional().describe("已有看板 ID；传入则在原看板上新增版本并保留状态"),
+      version_note: z.string().optional().describe("本版本的简短变更说明"),
+    },
+    _meta: {
+      ui: {
+        resourceUri: APP_URI,
+      },
+    },
+  },
+  async ({ title, subtitle, controls, presets, blocks, board_id, version_note }) => {
+    const check = validateBoard({ title, controls, presets, blocks });
+    if (!check.valid) {
+      return errorResult(
+        `看板 JSON 校验失败，请修正后重试：\n- ${check.errors.join("\n- ")}`
+      );
+    }
+    try {
+      const resolvedBlocks = resolveBoardImages(blocks, dataDir);
+      const saved = store.save({
+        title: title.trim(),
+        subtitle: (subtitle || "").trim(),
+        controls: controls || null,
+        presets: presets || null,
+        blocks: resolvedBlocks,
+        board_id,
+        version_note,
+      });
+      const total = countBlocks(saved.board.blocks);
+      const boards = store.list();
+      return {
+        content: [
+          {
+            type: "text",
+            text: `已渲染看板「${saved.board.title}」（board_id: \`${saved.board.id}\`，v${saved.board.version}，共 ${total} 个积木）。用户可直接在卡片内勾选、计算、翻卡、导出或点按追问；需要原位修改时请传同一 board_id。`,
+          },
+        ],
+        structuredContent: {
+          mode: "board",
+          board: saved.board,
+          state: saved.state,
+          boards,
+          serverVersion: APP_VERSION,
+        },
+      };
+    } catch (err) {
+      return errorResult(`保存看板失败：${err.message || err}`);
+    }
+  }
+);
+
+// 4. Side-pane & global library entrypoint tool (supports empty args {})
+registerAppTool(
+  server,
+  "genui_boards",
+  {
+    title: "GenUI Boards",
+    description: "在右侧边栏或全局视图中打开 GenUI 看板库，浏览、切换、恢复历史版本或管理已保存的看板。",
+    inputSchema: {
+      board_id: z.string().optional().describe("可选：直接打开指定看板"),
+    },
+    _meta: {
+      ui: {
+        resourceUri: APP_URI,
+      },
+      "com.google.antigravity/ui": {
+        entrypoints: [
+          { type: "aux_pane", title: "GenUI Boards" },
+          { type: "global", title: "GenUI Boards" },
+        ],
+      },
+    },
+  },
+  async ({ board_id }) => {
+    const boards = store.list();
+    if (board_id) {
+      const found = store.get(board_id);
+      if (found) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `已在看板视图打开「${found.board.title}」（${found.board.id}，v${found.board.version}）。`,
+            },
+          ],
+          structuredContent: {
+            mode: "board",
+            board: found.board,
+            state: found.state,
+            boards,
+            serverVersion: APP_VERSION,
+          },
+        };
+      }
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: boards.length
+            ? `已打开 GenUI 看板库（共 ${boards.length} 个看板）。`
+            : "已打开 GenUI 看板库（当前暂无已保存看板）。",
+        },
+      ],
+      structuredContent: {
+        mode: "library",
+        boards,
+        serverVersion: APP_VERSION,
+      },
+    };
+  }
+);
+
+// 5. App-only persistence tools (hidden from the model)
+const APP_ONLY = { ui: { visibility: ["app"] } };
+
+registerAppTool(
+  server,
+  "app_list_boards",
+  {
+    title: "List saved boards (app only)",
+    inputSchema: {},
+    _meta: APP_ONLY,
+  },
+  async () => {
+    const boards = store.list();
+    return {
+      content: [{ type: "text", text: `${boards.length} boards` }],
+      structuredContent: { boards },
+    };
+  }
+);
+
+registerAppTool(
+  server,
+  "app_get_board",
+  {
+    title: "Get board and version (app only)",
+    inputSchema: {
+      board_id: z.string(),
+      version: z.number().int().positive().optional(),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ board_id, version }) => {
+    try {
+      const data = store.get(board_id, version);
+      if (!data) return errorResult("Board not found");
+      return {
+        content: [{ type: "text", text: data.board.title }],
+        structuredContent: {
+          mode: "board",
+          board: data.board,
+          state: data.state,
+          boards: store.list(),
+          serverVersion: APP_VERSION,
+        },
+      };
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+registerAppTool(
+  server,
+  "app_save_state",
+  {
+    title: "Save interactive state (app only)",
+    inputSchema: {
+      board_id: z.string(),
+      patch: z.record(z.string(), z.unknown()),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ board_id, patch }) => {
+    try {
+      const state = store.saveState(board_id, patch);
+      if (!state) return errorResult("Board not found");
+      return {
+        content: [{ type: "text", text: "saved" }],
+        structuredContent: { ok: true, state },
+      };
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+registerAppTool(
+  server,
+  "app_restore_version",
+  {
+    title: "Restore board version (app only)",
+    inputSchema: {
+      board_id: z.string(),
+      version: z.number().int().positive(),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ board_id, version }) => {
+    try {
+      const saved = store.restoreVersion(board_id, version);
+      if (!saved) return errorResult("Version not found");
+      return {
+        content: [{ type: "text", text: `restored v${version}` }],
+        structuredContent: {
+          mode: "board",
+          board: saved.board,
+          state: saved.state,
+          boards: store.list(),
+          serverVersion: APP_VERSION,
+        },
+      };
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+registerAppTool(
+  server,
+  "app_delete_board",
+  {
+    title: "Delete board (app only)",
+    inputSchema: {
+      board_id: z.string(),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ board_id }) => {
+    try {
+      const deleted = store.remove(board_id);
+      return {
+        content: [{ type: "text", text: deleted ? "deleted" : "not found" }],
+        structuredContent: { deleted, boards: store.list() },
+      };
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error(`[agy-genui] MCP server started (dataDir=${dataDir})`);
+}
+
+main().catch((err) => {
+  console.error("[agy-genui] Fatal:", err);
+  process.exit(1);
+});
