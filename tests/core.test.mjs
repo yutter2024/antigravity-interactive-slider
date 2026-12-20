@@ -11,6 +11,7 @@ import { boardToMarkdown, tableToCsv } from "../src/shared/exportMd.mjs";
 import { evalFormula } from "../src/shared/formula.mjs";
 import { resolveBoardImages, resolveLocalImage } from "../src/server/media.mjs";
 import { BoardStore } from "../src/server/store.mjs";
+import { h } from "../src/ui/dom.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -252,4 +253,32 @@ test("v0.3 image validation, safe resolver, and markdown export", () => {
   assert.match(md, /\[肖像：已内嵌于看板\]/);
   assert.match(md, /`3:2` `加里奥`/);
   assert.ok(!md.includes("data:image/webp;base64,AAAA"), "Must not dump raw base64 into Markdown");
+});
+
+test("h() sets CSS custom properties via setProperty while assigning regular styles", () => {
+  const prevDoc = globalThis.document;
+  const setCalls = [];
+  globalThis.document = {
+    createElement: (tag) => ({
+      tag,
+      style: {
+        setProperty(name, value) {
+          setCalls.push([name, value]);
+        },
+      },
+      appendChild() {},
+      setAttribute() {},
+      addEventListener() {},
+    }),
+    createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+  };
+  try {
+    const el = h("div", { style: { "--cols": "3", gap: "12px", "--empty": null } });
+    assert.deepEqual(setCalls, [["--cols", "3"]]);
+    assert.equal(el.style.gap, "12px");
+    assert.equal(el.style["--cols"], undefined);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });
