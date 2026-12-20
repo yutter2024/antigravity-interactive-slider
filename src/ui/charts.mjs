@@ -9,10 +9,16 @@ import { exportSvgAsPng, h, hideTip, svgEl, toast } from "./dom.mjs";
 
 const PALETTE_VARS = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6"];
 let richTipEl = null;
+let cachedPalette = null;
+
+export function invalidatePaletteCache() {
+  cachedPalette = null;
+}
 
 function readPalette() {
+  if (cachedPalette) return cachedPalette;
   const cs = getComputedStyle(document.documentElement);
-  return {
+  cachedPalette = {
     fg: cs.getPropertyValue("--fg").trim() || "#111318",
     muted: cs.getPropertyValue("--fg-muted").trim() || "#4b5563",
     dim: cs.getPropertyValue("--fg-dim").trim() || "#6b7280",
@@ -22,6 +28,7 @@ function readPalette() {
     err: cs.getPropertyValue("--err").trim() || "#ef4444",
     colors: PALETTE_VARS.map((v, i) => cs.getPropertyValue(v).trim() || ["#0a84ff", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4"][i]),
   };
+  return cachedPalette;
 }
 
 function showRichTip(e, title, rows) {

@@ -14,25 +14,38 @@ import { APP_VERSION } from "../shared/catalog.mjs";
 import { boardToMarkdown } from "../shared/exportMd.mjs";
 import { evaluateDynamic, formatDynamic, resolveVars } from "../shared/reactive.mjs";
 import { createSliderControl, renderBlocks } from "./blocks.mjs";
+import { invalidatePaletteCache } from "./charts.mjs";
 import { copyText, downloadText, h, toast } from "./dom.mjs";
 
 const app = new App({ name: "antigravity-interactive-slider", version: APP_VERSION }, {});
 
 let hostCaps = {};
+let lastTheme = "";
+let lastVarsSig = "";
 let currentView = { mode: "empty", board: null, state: {}, boards: [], serverVersion: "" };
 let pendingPatch = {};
 let patchTimer = null;
 let lastFlowId = null;
 
 function applyTheme(ctx) {
-  if (!ctx) return;
-  if (ctx.theme) {
+  if (!ctx) return false;
+  let changed = false;
+  if (ctx.theme && ctx.theme !== lastTheme) {
+    lastTheme = ctx.theme;
     applyDocumentTheme(ctx.theme);
     document.documentElement.dataset.theme = ctx.theme;
+    changed = true;
   }
   if (ctx.styles?.variables) {
-    applyHostStyleVariables(ctx.styles.variables);
+    const sig = JSON.stringify(ctx.styles.variables);
+    if (sig !== lastVarsSig) {
+      lastVarsSig = sig;
+      applyHostStyleVariables(ctx.styles.variables);
+      changed = true;
+    }
   }
+  if (changed) invalidatePaletteCache();
+  return changed;
 }
 
 const canMessage = () => Boolean(hostCaps?.message);
@@ -191,6 +204,7 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
 
   const statusEl = h("span", { class: "card-sub num" });
   const snapBar = h("div", { class: "snap-bar hidden" });
+  let snapPillRefs = [];
   const saveFormWrap = h("div", { class: "snap-save-row hidden" });
   const compareWrap = h("div", { class: "snap-compare hidden" });
 
@@ -292,7 +306,15 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
     );
   }
 
+  function syncSnapshotActive() {
+    for (const { el, sn } of snapPillRefs) {
+      const match = inputs.every((inp) => Math.abs(Number(ctx.vars[inp.key]) - Number(sn.values?.[inp.key])) < 1e-6);
+      el.classList.toggle("active", match);
+    }
+  }
+
   function drawSnapshots() {
+    snapPillRefs = [];
     if (!snapshots.length) {
       snapBar.classList.add("hidden");
       snapBar.replaceChildren();
@@ -303,7 +325,7 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
       h("span", { class: "preset-label" }, "我的快照"),
       ...snapshots.map((sn) => {
         const match = inputs.every((inp) => Math.abs(Number(ctx.vars[inp.key]) - Number(sn.values?.[inp.key])) < 1e-6);
-        return h("span", { class: `snap-pill${match ? " active" : ""}` },
+        const pill = h("span", { class: `snap-pill${match ? " active" : ""}` },
           h("button", {
             class: "snap-load",
             title: "点击恢复这组参数",
@@ -336,6 +358,8 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
             },
           }, "×")
         );
+        snapPillRefs.push({ el: pill, sn });
+        return pill;
       }),
       inputs.length
         ? h("button", {
@@ -467,7 +491,7 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
   }, canMessage() ? (board.controls?.askLabel || "按当前参数分析 →") : "复制当前参数");
 
   ctx.registerReactive?.(() => {
-    if (snapshots.length) drawSnapshots();
+    if (snapPillRefs.length) syncSnapshotActive();
     if (showCompare) drawCompare();
   });
 
@@ -637,7 +661,9 @@ app.ontoolinput = ({ arguments: args }) => {
 };
 app.ontoolresult = handleResult;
 app.ontoolcancelled = () => toast("工具调用已取消");
-app.onhostcontextchanged = (ctx) => { applyTheme(ctx); render(); };
+app.onhostcontextchanged = (ctx) => {
+  if (applyTheme(ctx)) render();
+};
 
 async function boot() {
   try {

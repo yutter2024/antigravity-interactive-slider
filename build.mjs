@@ -15,6 +15,7 @@ const uiResult = await esbuild.build({
   platform: "browser",
   target: ["es2020"],
   minify: true,
+  legalComments: "none",
   write: false,
 });
 const uiJs = uiResult.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
@@ -53,7 +54,8 @@ await esbuild.build({
   banner: {
     js: 'import { createRequire as __agyCreateRequire } from "node:module"; const require = __agyCreateRequire(import.meta.url);',
   },
-  minify: false,
+  minify: true,
+  legalComments: "none",
 });
 
 const appKb = (fs.statSync(appHtmlPath).size / 1024).toFixed(1);

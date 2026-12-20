@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { APP_VERSION, getGuideText, validateBoard } from "../src/shared/catalog.mjs";
 import { boardToMarkdown, tableToCsv } from "../src/shared/exportMd.mjs";
 import { evalFormula } from "../src/shared/formula.mjs";
-import { resolveBoardImages, resolveLocalImage } from "../src/server/media.mjs";
+import { resolveBoardImages, resolveBoardImagesAsync, resolveLocalImage } from "../src/server/media.mjs";
 import { BoardStore } from "../src/server/store.mjs";
 import { h } from "../src/ui/dom.mjs";
 import { niceFmt } from "../src/ui/charts.mjs";
@@ -130,6 +130,10 @@ test("MCP server bundle responds cleanly over stdio (tools, ui resource, persist
     });
     assert.ok(!showRes.isError);
     assert.equal(showRes.structuredContent.serverVersion, APP_VERSION);
+    assert.equal(showRes.structuredContent.boards, undefined, "Inline genui_show must omit redundant boards list");
+    assert.equal(htmlRes.contents[0]._meta?.["com.google.antigravity/ui"]?.scrollable, false);
+    const boardsTool = tools.tools.find((t) => t.name === "genui_boards");
+    assert.match(boardsTool.description, /仅限打开看板库/);
     const boardId = showRes.structuredContent.board.id;
     assert.ok(boardId);
 
@@ -300,4 +304,65 @@ test("v0.4 formula supports comparisons and if(), and niceFmt prefixes currency 
   assert.equal(niceFmt(48, "%"), "48%");
   assert.equal(niceFmt(6.5, "h"), "6.5h");
   assert.equal(niceFmt(null, "¥"), "—");
+});
+
+test("v0.5 store index rebuilds cleanly and resolveBoardImagesAsync compresses & caches", async () => {
+  // 1. Store _index.json sync & rebuild
+  const tmpStore = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v05-store-"));
+  try {
+    const store = new BoardStore(tmpStore);
+    const s1 = store.save({ title: "A", blocks: [{ type: "text", body: "1" }] });
+    store.save({ title: "B", blocks: [{ type: "text", body: "2" }] });
+    const indexPath = path.join(tmpStore, "boards", "_index.json");
+    assert.ok(fs.existsSync(indexPath));
+    assert.equal(store.list().length, 2);
+    // Simulate missing index file -> must rebuild transparently
+    fs.unlinkSync(indexPath);
+    assert.equal(store.list().length, 2);
+    assert.ok(fs.existsSync(indexPath));
+    store.remove(s1.board.id);
+    assert.equal(store.list().length, 1);
+  } finally {
+    fs.rmSync(tmpStore, { recursive: true, force: true });
+  }
+
+  // 2. Batch WebP compression + SHA-256 cache hit (via Pillow when installed)
+  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v05-media-"));
+  try {
+    const assetsDir = path.join(tmpData, "assets");
+    fs.mkdirSync(assetsDir, { recursive: true });
+    // Generate a real 900x900 noisy PNG (~hundreds of KB) using Node zlib-free fallback: use python PIL if present
+    const { execFileSync } = await import("node:child_process");
+    const bigPng = path.join(assetsDir, "big-noisy.png");
+    let hasPil = false;
+    try {
+      execFileSync("python", [
+        "-c",
+        `import os, sys; from PIL import Image; im = Image.frombytes('RGB', (900, 900), os.urandom(900*900*3)); im.save(sys.argv[1], 'PNG')`,
+        bigPng,
+      ], { timeout: 10000 });
+      hasPil = fs.existsSync(bigPng);
+    } catch {
+      hasPil = false;
+    }
+    if (hasPil) {
+      const rawSize = fs.statSync(bigPng).size;
+      const first = await resolveBoardImagesAsync(
+        [{ type: "callout", body: "hero", image: `file:///${bigPng.replace(/\\/g, "/")}` }],
+        tmpData
+      );
+      assert.match(first.blocks[0].image, /^data:image\/webp;base64,/);
+      assert.equal(first.stats.compressed, 1);
+      assert.ok(first.stats.outBytes < rawSize, `Expected compressed < raw (${first.stats.outBytes} vs ${rawSize})`);
+
+      const second = await resolveBoardImagesAsync(
+        [{ type: "callout", body: "hero", image: `file:///${bigPng.replace(/\\/g, "/")}` }],
+        tmpData
+      );
+      assert.equal(second.stats.cached, 1);
+      assert.equal(second.blocks[0].image, first.blocks[0].image);
+    }
+  } finally {
+    fs.rmSync(tmpData, { recursive: true, force: true });
+  }
 });

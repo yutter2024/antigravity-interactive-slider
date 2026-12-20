@@ -47,8 +47,22 @@ function writeAtomic(filePath, data) {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf-8");
+  fs.writeFileSync(tmp, JSON.stringify(data), "utf-8");
   fs.renameSync(tmp, filePath);
+}
+
+function summarizeDoc(doc) {
+  const latest = doc.versions?.[doc.versions.length - 1];
+  return {
+    id: doc.id,
+    title: doc.title,
+    subtitle: doc.subtitle || "",
+    currentVersion: doc.currentVersion,
+    versionCount: doc.versions?.length || 0,
+    blockCount: countBlocks(latest?.blocks || []),
+    updatedAt: doc.updatedAt,
+    createdAt: doc.createdAt,
+  };
 }
 
 function deepMergeSection(target, patch) {
@@ -68,7 +82,54 @@ export class BoardStore {
   constructor(dataDir) {
     this.root = path.resolve(dataDir);
     this.boardsDir = path.join(this.root, "boards");
+    this.indexPath = path.join(this.boardsDir, "_index.json");
     fs.mkdirSync(this.boardsDir, { recursive: true });
+  }
+
+  _readIndex() {
+    if (!fs.existsSync(this.indexPath)) return null;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.indexPath, "utf-8"));
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _writeIndex(items) {
+    const sorted = [...items].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    writeAtomic(this.indexPath, sorted);
+    return sorted;
+  }
+
+  _rebuildIndex() {
+    if (!fs.existsSync(this.boardsDir)) return [];
+    const items = [];
+    for (const file of fs.readdirSync(this.boardsDir)) {
+      if (!file.endsWith(".json") || file === "_index.json") continue;
+      const id = file.slice(0, -5);
+      try {
+        const doc = this._read(id);
+        if (doc) items.push(summarizeDoc(doc));
+      } catch {
+        // Skip invalid filenames
+      }
+    }
+    return this._writeIndex(items);
+  }
+
+  _upsertIndex(doc) {
+    const current = this._readIndex();
+    if (!current) return this._rebuildIndex();
+    const next = current.filter((x) => x.id !== doc.id);
+    next.push(summarizeDoc(doc));
+    this._writeIndex(next);
+  }
+
+  _removeFromIndex(id) {
+    const current = this._readIndex();
+    if (!current) return;
+    this._writeIndex(current.filter((x) => x.id !== id));
   }
 
   _file(id) {
@@ -97,27 +158,9 @@ export class BoardStore {
   }
 
   list() {
-    if (!fs.existsSync(this.boardsDir)) return [];
-    const items = [];
-    for (const file of fs.readdirSync(this.boardsDir)) {
-      if (!file.endsWith(".json")) continue;
-      const id = file.slice(0, -5);
-      const doc = this._read(id);
-      if (!doc) continue;
-      const latest = doc.versions[doc.versions.length - 1];
-      items.push({
-        id: doc.id,
-        title: doc.title,
-        subtitle: doc.subtitle || "",
-        currentVersion: doc.currentVersion,
-        versionCount: doc.versions.length,
-        blockCount: countBlocks(latest?.blocks || []),
-        updatedAt: doc.updatedAt,
-        createdAt: doc.createdAt,
-      });
-    }
-    items.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-    return items;
+    const cached = this._readIndex();
+    if (cached) return cached;
+    return this._rebuildIndex();
   }
 
   get(id, requestedVersion) {
@@ -186,6 +229,7 @@ export class BoardStore {
         state: emptyState(),
       };
       writeAtomic(filePath, doc);
+      this._upsertIndex(doc);
       return this.get(id, 1);
     }
     const nextVersion =
@@ -216,6 +260,7 @@ export class BoardStore {
       state: existing.state || emptyState(),
     };
     writeAtomic(filePath, doc);
+    this._upsertIndex(doc);
     return this.get(id, nextVersion);
   }
 
@@ -235,6 +280,7 @@ export class BoardStore {
       state: nextState,
     };
     writeAtomic(filePath, doc);
+    this._upsertIndex(doc);
     return nextState;
   }
 
@@ -258,6 +304,7 @@ export class BoardStore {
     const { path: filePath } = this._file(id);
     if (!fs.existsSync(filePath)) return false;
     fs.unlinkSync(filePath);
+    this._removeFromIndex(id);
     return true;
   }
 }

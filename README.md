@@ -1,6 +1,6 @@
 # Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@
 
 > *示例数据实机渲染截图（深色主题，同步支持宿主浅色主题）；滑块、预设、图表、打卡与清单均可实时交互并本地持久化。*
 
-## 核心特性（v0.4.0）
+## 核心特性（v0.5.0）
 
 - **零外网依赖、开箱秒开**：仓库已预构建单文件自包含 HTML（`dist/app.html`）+ 单文件 Node MCP Server（`dist/server.mjs`），无需任何外部 CDN，普通用户安装免 `npm install`。
 - **亮暗主题实时同步**：跟随宿主 `styles.variables` 与 `theme` 自动切换，包含 SVG 图表配色。
@@ -26,10 +26,12 @@
   - **排版**：`callout`、`source`、`text`、`section`（可折叠）、`columns`、`row`、`grid`、`tabs`
 - **全局响应式联动 & 方案快照对比（v0.4.0 增强）**：在 `genui_show` 顶层传入 `controls` 与 `presets`，任意 KPI、图表（含 `refLines` 目标参考虚线）、表格、进度条、提示条均可使用 `"=表达式"`（支持比较运算与 `if(cond, a, b)`）随滑块 60fps 联动重算；用户可在顶部一键「存快照」并展开 **A/B 方案对比表**。
 - **细节与触控优化（v0.4.0）**：图表货币符号自动前置（如 `¥960` / `-¥200`）；`checklist` 支持触控友好的阻塞按钮（`!`）与新增条目删除（`×`）；新增跨平台纯 Node 打包脚本 `npm run package`。
-- **原生安全配图（v0.3.0 新增）**：
-  - `callout`（左侧肖像 + 双栏规格表 / 圆形头像）、`timeline`（缩略图 + 角标 + 比分/元数据）、`list`（头像/缩略图）、`text`（带图注配图）均支持 `image` 字段。
-  - 服务端 `media.mjs` 支持直接传入白名单目录内的本地图片路径（`~/.gemini/antigravity/brain/` 或 `plugin_data/antigravity-interactive-slider/assets/`），自动完成路径防穿越、扩展名白名单、文件魔数与 512 KB 上限校验，并转为离线 `data:` URI。
-  - 图片加载失败优雅降级为「图片未加载」，不显示破图图标。
+- **极速渲染与默认内嵌对话（v0.5.0）**：
+  - `genui_show` 默认直接内嵌渲染到对话框（`scrollable: false` 自然展开，不把画板塞进插件侧边栏；`genui_boards` 仅用于用户主动打开看板库）。
+  - 看板索引 `_index.json` + 紧凑 JSON 持久化 + 精简 `structuredContent` + `app.html` `mtime` 内存缓存 + `server.mjs` 压缩打包 + 前端色板缓存与卡片 `contain: layout style` + 图片 `decoding="async"`，显著缩短渲染与拖拽响应耗时。
+- **自动批量图片压缩与缓存（v0.5.0 升级）**：
+  - 服务端 `media.mjs` 支持直接传入白名单目录内的本地图片（最高 **8 MB** PNG/JPG/WebP/GIF），若环境装有 Python Pillow，自动在**单进程批量**缩放并压缩为轻量 WebP（头像 ≤ 32 KB / 缩略图 ≤ 64 KB / 主图 ≤ 120 KB），配 SHA-256 内存与磁盘双缓存，重复出图 < 1 ms；无 Pillow 环境自动优雅回退为原图校验（≤ 512 KB）。
+  - `callout`（左侧肖像 + 双栏规格表 / 圆形头像）、`timeline`（缩略图 + 角标 + 比分/元数据）、`list`（头像/缩略图）、`text`（带图注配图）均支持 `image` 字段；加载失败优雅降级为「图片未加载」。
 - **版本历史与前后端一致性检测**：交互状态与最多 20 个历史版本原子写入 `${PLUGIN_DATA}/boards/`；若宿主缓存了旧版前端界面与新版 Server 不一致，看板顶部会自动提示重载插件。
 - **图表防截断（v0.3.0 修复）**：`hbar` 根据标签宽度动态调整左侧留白并按宽度省略，`pie` / `donut` 右侧图例自动避免撞上数值列。
 - **双入口**：对话内嵌（`genui_show`）+ 右侧边栏 / 左侧全局看板库（`Interactive Slider`）。
@@ -43,7 +45,7 @@
 
 ### 方式一：下载 Release 压缩包（最简单，推荐普通用户）
 
-1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `antigravity-interactive-slider-v0.4.0.zip`
+1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `antigravity-interactive-slider-v0.5.0.zip`
 2. 解压到你的 Antigravity 插件目录：
    - **Windows**：`%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**：`~/.gemini/config/plugins/antigravity-interactive-slider`

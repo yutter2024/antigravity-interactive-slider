@@ -1,7 +1,7 @@
 {
   "name": "antigravity-interactive-slider",
   "displayName": "Antigravity Interactive Slider",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Antigravity-native Generative UI plugin (MCP App + Skill): render consistent, theme-aware, offline interactive boards (charts, KPIs, tables, checklists, flashcards, calculators, forms, flows) with persistent state and follow-up actions.",
   "logo": "assets/logo.svg",
   "author": "Yutter",

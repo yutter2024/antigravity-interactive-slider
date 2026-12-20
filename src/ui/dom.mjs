@@ -64,7 +64,7 @@ export function safeImageSrc(raw) {
 export function makeSafeImg(src, alt = "image", props = {}) {
   const safe = safeImageSrc(src);
   if (!safe) return null;
-  const img = h("img", { ...props, src: safe, alt, loading: "lazy" });
+  const img = h("img", { ...props, src: safe, alt, loading: "lazy", decoding: "async" });
   img.addEventListener("error", () => {
     const fb = h("div", { class: "img-fallback", title: "图片加载失败（可能被 CSP 拦截或格式不兼容）" }, "图片未加载");
     img.replaceWith(fb);

@@ -3,7 +3,7 @@
  * Used by both the MCP server (validation + genui_guide) and UI renderer.
  */
 
-export const APP_VERSION = "0.4.0";
+export const APP_VERSION = "0.5.0";
 
 export const VALID_TYPES = new Set([
   // Data
@@ -18,16 +18,18 @@ export const VALID_TYPES = new Set([
   "callout", "source", "section", "columns", "row", "grid", "tabs", "text",
 ]);
 
-export const MENU_TEXT = `antigravity-interactive-slider — Antigravity 原生交互看板积木菜单（MCP App，离线秒开、支持持久化与回聊）
-工作流：先从下面选积木 -> 调 genui_guide({ blocks: [...] }) 取字段与示例 -> 调 genui_show({ title, blocks, board_id? }) 渲染并保存。
-原位更新：传已有 board_id 会生成新版本（支持 UI 回滚与保留用户勾选/滑块状态）。打开看板库调 genui_boards。
-响应式联动（v0.4 推荐！）：在 genui_show 顶层传 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } 与 presets: [{label,values:{...}}]，任意积木的 KPI value/formula、chart 的 items[].value / series[].formula / refLines[].value、table 单元格 formula、progress value、callout 都可以用 "=表达式"（支持比较运算与 if(cond, a, b)）实时联动重算！用户在顶部还可保存快照并开启 A/B 方案对比表。
+export const MENU_TEXT = `antigravity-interactive-slider — Antigravity 原生交互看板积木菜单（MCP App，离线秒开、默认内嵌对话框）
+硬性规则：展示或更新任何看板一律调用 genui_show 直接内嵌发到对话框！严禁为了发看板而调用 genui_boards（那会把画板塞进插件侧边栏，仅在用户明确要求打开看板库时使用）。
+快速出图：传本地图片（≤8MB PNG/JPG/WebP/GIF）到 genui_show 即可，服务端会自动单进程批量压缩为轻量 WebP（头像≤32KB/缩略图≤64KB/主图≤120KB）并缓存，无需提前手动跑脚本压缩！
+工作流：先选积木 -> 若不熟字段再调 genui_guide({ blocks: [...] }) -> 调 genui_show({ title, blocks, board_id? }) 渲染并保存。
+原位更新：传已有 board_id 会生成新版本（支持 UI 回滚与保留用户勾选/滑块状态）。
+响应式联动（v0.4+）：在 genui_show 顶层传 controls: { inputs: [{key,label,min,max,step,value,unit}], currency? } 与 presets: [{label,values:{...}}]，任意积木的 KPI value/formula、chart 的 items[].value / series[].formula / refLines[].value、table 单元格 formula、progress value、callout 都可以用 "=表达式"（支持比较运算与 if(cond, a, b)）实时联动重算！用户在顶部还可保存快照并开启 A/B 方案对比表。
 
 设计准则：
 - 结论先行：把核心 KPI 或 verdict callout 放在最前面，细节和图表放在下面。
 - 克制留白：能用 1 张表讲清的不要堆 4 个卡片；不要为装饰而装饰。
 - 只用真实数据：未知值用 null，不要编造 0；来源放进 source 积木。
-- 带图直接嵌看板（v0.3）：callout（左侧肖像+规格表或圆形头像）、timeline.items、list.items、text 均支持 image 字段；严禁手抄 base64，先保存到 ~/.gemini/antigravity/brain/<conv-id>/（≤512KB WebP/JPG/PNG/GIF）后传 file:///... 路径，服务端自动校验并内嵌为 data: URI！
+- 带图直接嵌看板（v0.5 自动压缩）：callout（左侧肖像+规格表或圆形头像）、timeline.items、list.items、text 均支持 image 字段；严禁手抄 base64，直接把本地图片（≤8MB）放到 ~/.gemini/antigravity/brain/<conv-id>/ 并传 file:///... 路径，服务端自动批量缩放压缩为轻量 WebP + 哈希缓存并内嵌为 data: URI！
 - 图表标签精简：hbar / pie / donut 标签尽量 ≤ 8 个汉字，避免拥挤截断。
 
 【数据】

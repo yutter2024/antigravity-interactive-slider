@@ -1,6 +1,6 @@
 # Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 > *Rendered live from `dist/app.html` using sample data (dark theme; also syncs automatically with the host light theme). Sliders, presets, charts, streaks, and checklists are all interactive and persisted locally.*
 
-## Key Features (v0.4.0)
+## Key Features (v0.5.0)
 
 - **Zero External Dependencies, Instant Launch**: Prebuilt single-file self-contained HTML UI (`dist/app.html`) and single-file Node MCP server (`dist/server.mjs`) with no external CDNs — end users don't even need `npm install`.
 - **Live Light/Dark Theme Sync**: Automatically tracks host `styles.variables` and `theme`, including SVG chart palettes.
@@ -26,10 +26,12 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
   - **Layout & Text**: `callout`, `source`, `text`, `section` (collapsible), `columns`, `row`, `grid`, `tabs`
 - **Board-Level Reactive Controls & Snapshot Diff (v0.4.0)**: Pass `controls` and `presets` at the top level of `genui_show`, and bind any KPI, chart (including `refLines` target dashed lines), table cell, progress bar, or callout with `"=expression"` (including comparisons and `if(cond, a, b)`) to recompute across the whole board at 60 fps. Save custom slider snapshots and expand an inline **A/B comparison table** directly in the controls dock.
 - **Polish & Touch Usability (v0.4.0)**: Currency symbols prefix automatically on charts (`¥960` / `-¥200`); `checklist` includes touch-friendly block (`!`) and delete (`×` on user-added items) controls; pure-Node cross-platform release packager via `npm run package`.
-- **Safe Native Embedded Images (v0.3.0)**:
-  - Supported via the `image` field on `callout` (side portrait + two-column specs or circular avatar), `timeline` (thumbnails, badges, score/meta tags), `list` (avatars/thumbnails), and `text` (captioned figures).
-  - The server-side `media.mjs` accepts local image paths inside allowlisted directories (`~/.gemini/antigravity/brain/` or `plugin_data/antigravity-interactive-slider/assets/`), enforces path-traversal protection, extension allowlist, magic-byte validation, and a 512 KB limit, and inlines them as offline `data:` URIs.
-  - Broken images degrade gracefully to a placeholder instead of a broken-image icon.
+- **Faster Rendering & Inline-First Chat Delivery (v0.5.0)**:
+  - `genui_show` renders directly inside the conversation flow (`scrollable: false`) instead of pushing boards into the plugin sidebar (`genui_boards` is strictly for opening the library on request).
+  - Lightweight `_index.json` board index, compact JSON storage, leaner `structuredContent`, `mtime`-cached `app.html`, minified `server.mjs`, cached chart palettes, CSS `contain: layout style`, and async image decoding cut render and payload latency dramatically.
+- **Automatic Batch Image Compression & Caching (v0.5.0)**:
+  - `media.mjs` accepts local allowlisted images up to **8 MB** (PNG/JPG/WebP/GIF) and automatically batch-resizes and compresses them to compact WebP via a single Python Pillow invocation (avatars ≤ 32 KB, thumbnails ≤ 64 KB, portraits ≤ 120 KB), backed by SHA-256 memory + disk caching. Falls back gracefully to raw bytes (≤ 512 KB) when Pillow is absent.
+  - Supported via the `image` field on `callout`, `timeline`, `list`, and `text`; broken images degrade gracefully to a placeholder.
 - **Version History & Frontend/Backend Mismatch Detection**: Interactive state and up to 20 historical snapshots are written atomically to `${PLUGIN_DATA}/boards/`. If the host caches an older UI bundle against a newer server version, a banner automatically prompts you to reload the plugin.
 - **Anti-Truncation Chart Layout (v0.3.0)**: `hbar` dynamically adjusts left padding based on label width with graceful ellipsis; `pie` / `donut` right-hand legends avoid colliding with value columns.
 - **Dual Entrypoints**: Inline chat cards (`genui_show`) plus a right aux pane / left global library (`Interactive Slider`).
@@ -43,7 +45,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 ### Option 1: Download the Release ZIP (Recommended for most users)
 
-1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.4.0.zip`.
+1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.5.0.zip`.
 2. Extract it into your Antigravity plugins directory:
    - **Windows**: `%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**: `~/.gemini/config/plugins/antigravity-interactive-slider`

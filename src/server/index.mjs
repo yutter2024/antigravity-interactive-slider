@@ -17,7 +17,7 @@ import {
 import { z } from "zod";
 import { APP_VERSION, countBlocks, getGuideText, validateBoard } from "../shared/catalog.mjs";
 import { boardToMarkdown } from "../shared/exportMd.mjs";
-import { resolveBoardImages } from "./media.mjs";
+import { resolveBoardImagesAsync } from "./media.mjs";
 import { BoardStore } from "./store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,6 +38,8 @@ function parseArgs(argv) {
   return { dataDir };
 }
 
+let cachedHtml = { file: "", mtimeMs: -1, text: "" };
+
 function loadAppHtml() {
   const override = process.env.AGY_GENUI_APP_HTML;
   const candidates = [
@@ -47,7 +49,13 @@ function loadAppHtml() {
   ].filter(Boolean);
   for (const file of candidates) {
     if (fs.existsSync(file)) {
-      return fs.readFileSync(file, "utf-8");
+      const st = fs.statSync(file);
+      if (cachedHtml.file === file && cachedHtml.mtimeMs === st.mtimeMs && cachedHtml.text) {
+        return cachedHtml.text;
+      }
+      const text = fs.readFileSync(file, "utf-8");
+      cachedHtml = { file, mtimeMs: st.mtimeMs, text };
+      return text;
     }
   }
   return `<!doctype html><html><body><p>antigravity-interactive-slider UI bundle (dist/app.html) not found. Run <code>npm run build</code>.</p></body></html>`;
@@ -82,6 +90,9 @@ registerAppResource(
       ui: {
         prefersBorder: false,
       },
+      "com.google.antigravity/ui": {
+        scrollable: false,
+      },
     },
   },
   async () => ({
@@ -93,6 +104,9 @@ registerAppResource(
         _meta: {
           ui: {
             prefersBorder: false,
+          },
+          "com.google.antigravity/ui": {
+            scrollable: false,
           },
         },
       },
@@ -175,14 +189,14 @@ server.registerTool(
   }
 );
 
-// 3. Inline interactive board tool
+// 3. Inline interactive board tool (DEFAULT surface: conversation flow)
 registerAppTool(
   server,
   "genui_show",
   {
-    title: "渲染交互式看板",
+    title: "在对话框渲染交互看板（默认）",
     description:
-      "在对话中内嵌渲染结构化交互看板（KPI、SVG 图表、表格、清单、时间线、闪卡、计算器、表单、流程图、追问按钮等），并自动保存版本历史与状态。传已有 board_id 可原位更新并保留用户勾选/滑块进度。",
+      "【默认唯一出图工具】直接在当前对话框内嵌渲染结构化交互看板（KPI、SVG 图表、目标参考线、表格、清单、时间线、闪卡、计算器、表单、流程图、追问按钮与滑块方案对比）。支持直接传入 ≤8 MB 本地图片路径，服务端自动批量压缩为轻量 WebP 并缓存。严禁为了发看板而改调 genui_boards（那会打开插件侧边栏）。传已有 board_id 可原位更新并保留状态。",
     inputSchema: {
       title: z.string().describe("看板标题"),
       subtitle: z.string().optional().describe("一句话副标题或核心结论"),
@@ -214,7 +228,7 @@ registerAppTool(
       );
     }
     try {
-      const resolvedBlocks = resolveBoardImages(blocks, dataDir);
+      const { blocks: resolvedBlocks, stats: imgStats } = await resolveBoardImagesAsync(blocks, dataDir);
       const saved = store.save({
         title: title.trim(),
         subtitle: (subtitle || "").trim(),
@@ -224,22 +238,30 @@ registerAppTool(
         board_id,
         version_note,
       });
+      const structuredContent = {
+        mode: "board",
+        board: saved.board,
+        state: saved.state,
+        serverVersion: APP_VERSION,
+      };
+      const payloadBytes = Buffer.byteLength(JSON.stringify(structuredContent), "utf-8");
+      if (payloadBytes > 920 * 1024) {
+        return errorResult(
+          `看板数据体积过大（${Math.round(payloadBytes / 1024)} KB > 920 KB 安全阈值，接近宿主 1 MiB 上限）。请减少单看板内嵌图片数量或改用更小图片后重试。`
+        );
+      }
       const total = countBlocks(saved.board.blocks);
-      const boards = store.list();
+      const imgNote = imgStats.count
+        ? `；图片 ${imgStats.count} 张（${Math.round(imgStats.rawBytes / 1024)}KB→${Math.round(imgStats.outBytes / 1024)}KB${imgStats.cached ? `，缓存命中 ${imgStats.cached}` : ""}）`
+        : "";
       return {
         content: [
           {
             type: "text",
-            text: `已渲染看板「${saved.board.title}」（board_id: \`${saved.board.id}\`，v${saved.board.version}，共 ${total} 个积木）。用户可直接在卡片内勾选、计算、翻卡、导出或点按追问；需要原位修改时请传同一 board_id。`,
+            text: `已在对话框内嵌渲染看板「${saved.board.title}」（board_id: \`${saved.board.id}\`，v${saved.board.version}，${total} 积木${imgNote}）。需要原位修改时传同一 board_id。`,
           },
         ],
-        structuredContent: {
-          mode: "board",
-          board: saved.board,
-          state: saved.state,
-          boards,
-          serverVersion: APP_VERSION,
-        },
+        structuredContent,
       };
     } catch (err) {
       return errorResult(`保存看板失败：${err.message || err}`);
@@ -253,7 +275,7 @@ registerAppTool(
   "genui_boards",
   {
     title: "Interactive Slider",
-    description: "在右侧边栏或全局视图中打开 Interactive Slider 看板库，浏览、切换、恢复历史版本或管理已保存的看板。",
+    description: "【仅限打开看板库】只有在用户明确要求「打开侧边栏 / 打开插件看板库 / 浏览历史看板」时才调用。日常生成或更新任何看板一律调用 genui_show 直接发到对话框，严禁调用此工具把新看板塞进插件侧边栏。",
     inputSchema: {
       board_id: z.string().optional().describe("可选：直接打开指定看板"),
     },
@@ -270,7 +292,6 @@ registerAppTool(
     },
   },
   async ({ board_id }) => {
-    const boards = store.list();
     if (board_id) {
       const found = store.get(board_id);
       if (found) {
@@ -285,12 +306,12 @@ registerAppTool(
             mode: "board",
             board: found.board,
             state: found.state,
-            boards,
             serverVersion: APP_VERSION,
           },
         };
       }
     }
+    const boards = store.list();
     return {
       content: [
         {
@@ -350,7 +371,6 @@ registerAppTool(
           mode: "board",
           board: data.board,
           state: data.state,
-          boards: store.list(),
           serverVersion: APP_VERSION,
         },
       };
@@ -406,7 +426,6 @@ registerAppTool(
           mode: "board",
           board: saved.board,
           state: saved.state,
-          boards: store.list(),
           serverVersion: APP_VERSION,
         },
       };
