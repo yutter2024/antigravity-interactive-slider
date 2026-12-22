@@ -3,7 +3,7 @@
  * Used by both the MCP server (validation + genui_guide) and UI renderer.
  */
 
-export const APP_VERSION = "0.5.0";
+export const APP_VERSION = "0.5.1";
 
 export const VALID_TYPES = new Set([
   // Data

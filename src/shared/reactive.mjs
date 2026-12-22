@@ -51,3 +51,35 @@ export function formatDynamic(val, fmt = "number", currency = "¥") {
   if (typeof val === "string") return val;
   return formatValue(val, fmt, currency);
 }
+
+export function checkCondition(expr, vars) {
+  if (typeof expr !== "string" || !expr.trim()) return false;
+  const m = expr.trim().match(/^(.+?)\s*(<=|>=|==|!=|<|>)\s*(.+)$/);
+  if (!m) return false;
+  try {
+    const l = evalFormula(m[1], vars);
+    const r = evalFormula(m[3], vars);
+    if (m[2] === "<") return l < r;
+    if (m[2] === "<=") return l <= r;
+    if (m[2] === ">") return l > r;
+    if (m[2] === ">=") return l >= r;
+    if (m[2] === "==") return Math.abs(l - r) < 1e-9;
+    if (m[2] === "!=") return Math.abs(l - r) >= 1e-9;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export function interpolate(tmpl, vars, currency = "¥") {
+  if (typeof tmpl !== "string") return "";
+  return tmpl.replace(/\{\{([^}]+)\}\}/g, (_m, inner) => {
+    const [exprPart, fmtPart] = inner.split("|").map((s) => s.trim());
+    try {
+      const val = evalFormula(exprPart, vars);
+      return formatValue(val, fmtPart || "number", currency);
+    } catch {
+      return "—";
+    }
+  });
+}

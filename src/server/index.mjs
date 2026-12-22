@@ -229,9 +229,35 @@ registerAppTool(
     }
     try {
       const { blocks: resolvedBlocks, stats: imgStats } = await resolveBoardImagesAsync(blocks, dataDir);
+      const prev = board_id ? store.get(board_id) : null;
+      const cleanTitle = title.trim();
+      const cleanSubtitle = (subtitle || "").trim();
+      const previewBytes =
+        Buffer.byteLength(
+          JSON.stringify({
+            mode: "board",
+            board: {
+              id: prev?.board?.id || board_id || "x".repeat(32),
+              title: cleanTitle,
+              subtitle: cleanSubtitle,
+              controls: controls || null,
+              presets: presets || null,
+              blocks: resolvedBlocks,
+              versions: prev?.board?.versions || [],
+            },
+            state: prev?.state || {},
+            serverVersion: APP_VERSION,
+          }),
+          "utf-8"
+        ) + 1024;
+      if (previewBytes > 920 * 1024) {
+        return errorResult(
+          `看板数据体积过大（约 ${Math.round(previewBytes / 1024)} KB > 920 KB 安全阈值，接近宿主 1 MiB 上限），未写入磁盘。请减少单看板内嵌图片数量或改用更小图片后重试。`
+        );
+      }
       const saved = store.save({
-        title: title.trim(),
-        subtitle: (subtitle || "").trim(),
+        title: cleanTitle,
+        subtitle: cleanSubtitle,
         controls: controls || null,
         presets: presets || null,
         blocks: resolvedBlocks,
@@ -244,12 +270,6 @@ registerAppTool(
         state: saved.state,
         serverVersion: APP_VERSION,
       };
-      const payloadBytes = Buffer.byteLength(JSON.stringify(structuredContent), "utf-8");
-      if (payloadBytes > 920 * 1024) {
-        return errorResult(
-          `看板数据体积过大（${Math.round(payloadBytes / 1024)} KB > 920 KB 安全阈值，接近宿主 1 MiB 上限）。请减少单看板内嵌图片数量或改用更小图片后重试。`
-        );
-      }
       const total = countBlocks(saved.board.blocks);
       const imgNote = imgStats.count
         ? `；图片 ${imgStats.count} 张（${Math.round(imgStats.rawBytes / 1024)}KB→${Math.round(imgStats.outBytes / 1024)}KB${imgStats.cached ? `，缓存命中 ${imgStats.cached}` : ""}）`

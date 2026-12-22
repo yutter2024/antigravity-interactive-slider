@@ -1,6 +1,6 @@
 # Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![Version](https://img.shields.io/badge/version-0.5.1-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
@@ -45,7 +45,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 ### Option 1: Download the Release ZIP (Recommended for most users)
 
-1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.5.0.zip`.
+1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.5.1.zip`.
 2. Extract it into your Antigravity plugins directory:
    - **Windows**: `%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**: `~/.gemini/config/plugins/antigravity-interactive-slider`

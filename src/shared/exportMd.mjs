@@ -2,12 +2,24 @@
  * Export a board (with persisted interactive state) to clean Markdown or CSV.
  */
 import { evalFormula, formatValue } from "./formula.mjs";
+import { checkCondition, evaluateDynamic, formatDynamic, interpolate, resolveVars } from "./reactive.mjs";
+
+const PREFIX_CURRENCY_RE = /^[¥￥$€£₩]/;
+
+function fmtUnitValue(val, unit = "") {
+  if (val === null || val === undefined || val === "") return "—";
+  const u = String(unit || "");
+  if (typeof val === "number" && Number.isFinite(val) && PREFIX_CURRENCY_RE.test(u)) {
+    return formatValue(val, "currency", u);
+  }
+  return `${val}${u}`;
+}
 
 function mdCell(v) {
   return String(v ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
-export function tableToCsv(block) {
+export function tableToCsv(block, vars = {}) {
   const cols = block.columns || [];
   const rows = block.rows || [];
   const esc = (v) => {
@@ -15,7 +27,9 @@ export function tableToCsv(block) {
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const header = cols.map((c) => esc(c.label ?? c.key)).join(",");
-  const body = rows.map((r) => cols.map((c) => esc(r[c.key])).join(","));
+  const body = rows.map((r) =>
+    cols.map((c) => esc(evaluateDynamic(r[c.key], vars, r[c.key]))).join(",")
+  );
   return [header, ...body].join("\r\n");
 }
 
@@ -25,28 +39,47 @@ function formatMdImage(src, alt = "配图") {
   return `_[${alt}：已内嵌于看板]_`;
 }
 
-function renderBlock(block, state, idx) {
+function renderBlock(block, state, idx, vars = {}) {
   if (!block || typeof block !== "object") return "";
   const key = block.id || `b-${idx}`;
   const out = [];
   switch (block.type) {
-    case "callout":
-      out.push(`> **${block.title || (block.variant || "提示").toUpperCase()}**：${block.body || ""}`);
-      if (block.image) out.push(formatMdImage(block.image, block.imageCaption || block.imageAlt || block.title || "配图"));
+    case "callout": {
+      let variant = block.variant || "info";
+      let title = block.title || "";
+      let body = block.body || "";
+      if (Array.isArray(block.rules)) {
+        for (const r of block.rules) {
+          if (checkCondition(r.when, vars)) {
+            variant = r.variant || variant;
+            title = r.title ?? title;
+            body = r.body ?? body;
+            break;
+          }
+        }
+      }
+      out.push(`> **${interpolate(title, vars) || variant.toUpperCase()}**：${interpolate(body, vars)}`);
+      if (block.image) out.push(formatMdImage(block.image, block.imageCaption || block.imageAlt || title || "配图"));
       if (Array.isArray(block.specs) && block.specs.length) {
-        out.push(block.specs.map((sp) => `- **${sp.label}**：${sp.value}`).join("\n"));
+        out.push(block.specs.map((sp) => `- **${sp.label}**：${interpolate(sp.value, vars)}`).join("\n"));
       }
       break;
+    }
     case "text":
-      if (block.heading) out.push(`### ${block.heading}`);
+      if (block.heading) out.push(`### ${interpolate(block.heading, vars)}`);
       if (block.image) out.push(formatMdImage(block.image, block.imageCaption || block.imageAlt || block.heading || "配图"));
-      if (block.body) out.push(block.body);
+      if (block.body) out.push(interpolate(block.body, vars));
       break;
     case "kpis":
       if (block.items?.length) {
         out.push(`| ${block.items.map((x) => mdCell(x.label)).join(" | ")} |`);
         out.push(`| ${block.items.map(() => "---").join(" | ")} |`);
-        out.push(`| ${block.items.map((x) => mdCell(`${x.value ?? "—"}${x.unit || ""}${x.delta ? ` (${x.delta})` : ""}`)).join(" | ")} |`);
+        out.push(`| ${block.items.map((x) => {
+          const dyn = typeof x.value === "string" && x.value.startsWith("=");
+          const val = dyn ? formatDynamic(evaluateDynamic(x.value, vars, 0), x.format || "number", x.currency || "¥") : `${x.value ?? "—"}${x.unit || ""}`;
+          const delta = x.deltaTpl ? interpolate(x.deltaTpl, vars, x.currency || "¥") : (x.delta || "");
+          return mdCell(`${val}${delta ? ` (${delta})` : ""}`);
+        }).join(" | ")} |`);
       }
       break;
     case "table": {
@@ -56,7 +89,7 @@ function renderBlock(block, state, idx) {
         out.push(`| ${cols.map((c) => mdCell(c.label ?? c.key)).join(" | ")} |`);
         out.push(`| ${cols.map(() => "---").join(" | ")} |`);
         for (const r of block.rows || []) {
-          out.push(`| ${cols.map((c) => mdCell(r[c.key])).join(" | ")} |`);
+          out.push(`| ${cols.map((c) => mdCell(evaluateDynamic(r[c.key], vars, r[c.key]))).join(" | ")} |`);
         }
       }
       break;
@@ -83,8 +116,10 @@ function renderBlock(block, state, idx) {
     case "progress":
       if (block.title) out.push(`### ${block.title}`);
       for (const it of block.items || []) {
-        const pct = it.max ? Math.round((Number(it.value || 0) / Number(it.max)) * 100) : 0;
-        out.push(`- **${it.label}**：${it.value}${it.unit || ""} / ${it.max}${it.unit || ""} (${pct}%)`);
+        const val = Number(evaluateDynamic(it.value, vars, 0));
+        const max = Number(evaluateDynamic(it.max, vars, 0));
+        const pct = max ? Math.round((val / max) * 100) : 0;
+        out.push(`- **${it.label}**：${fmtUnitValue(val, it.unit)} / ${fmtUnitValue(max, it.unit)} (${pct}%)`);
       }
       break;
     case "timeline":
@@ -143,19 +178,42 @@ function renderBlock(block, state, idx) {
       }
       break;
     }
-    case "chart":
+    case "chart": {
       if (block.title) out.push(`### ${block.title}`);
       out.push(`_图表 (${block.kind || "line"})_`);
       if (block.items?.length) {
-        out.push(block.items.map((x) => `- ${x.label}: ${x.value}${block.unit || ""}`).join("\n"));
-      } else if (block.labels?.length && block.series?.length) {
-        out.push(`| 项 | ${block.series.map((s) => mdCell(s.name)).join(" | ")} |`);
-        out.push(`| --- | ${block.series.map(() => "---").join(" | ")} |`);
-        block.labels.forEach((lbl, li) => {
-          out.push(`| ${mdCell(lbl)} | ${block.series.map((s) => mdCell(s.values?.[li] ?? "—")).join(" | ")} |`);
+        out.push(block.items.map((x) => {
+          const val = evaluateDynamic(x.value, vars, x.value);
+          return `- ${x.label}: ${fmtUnitValue(val, block.unit)}`;
+        }).join("\n"));
+      } else if (Array.isArray(block.series) && block.series.length) {
+        const steps = Number(block.steps) || (block.labels?.length || 12);
+        const labels = block.labels?.length
+          ? block.labels
+          : Array.from({ length: steps }, (_, t) => `${block.xPrefix || ""}${t + 1}${block.xSuffix || ""}`);
+        const resolvedSeries = block.series.map((s) => {
+          if (s.formula) {
+            return {
+              ...s,
+              values: Array.from({ length: steps }, (_, t) => {
+                try { return evalFormula(s.formula, { ...vars, i: t + 1, t }); }
+                catch { return null; }
+              }),
+            };
+          }
+          return {
+            ...s,
+            values: Array.isArray(s.values) ? s.values.map((v) => evaluateDynamic(v, vars, v)) : [],
+          };
+        });
+        out.push(`| 项 | ${resolvedSeries.map((s) => mdCell(s.name)).join(" | ")} |`);
+        out.push(`| --- | ${resolvedSeries.map(() => "---").join(" | ")} |`);
+        labels.forEach((lbl, li) => {
+          out.push(`| ${mdCell(lbl)} | ${resolvedSeries.map((s) => mdCell(s.values?.[li] ?? "—")).join(" | ")} |`);
         });
       }
       break;
+    }
     case "source":
       if (block.title) out.push(`### ${block.title}`);
       (block.items || []).forEach((s, i) => {
@@ -168,7 +226,7 @@ function renderBlock(block, state, idx) {
     case "grid":
       if (block.title) out.push(`### ${block.title}`);
       (block.blocks || []).forEach((b, bi) => {
-        const sub = renderBlock(b, state, `${idx}-${bi}`);
+        const sub = renderBlock(b, state, `${idx}-${bi}`, vars);
         if (sub) out.push(sub);
       });
       break;
@@ -176,7 +234,7 @@ function renderBlock(block, state, idx) {
       for (const tab of block.tabs || []) {
         out.push(`### ${tab.label}`);
         (tab.blocks || []).forEach((b, bi) => {
-          const sub = renderBlock(b, state, `${idx}-${tab.label}-${bi}`);
+          const sub = renderBlock(b, state, `${idx}-${tab.label}-${bi}`, vars);
           if (sub) out.push(sub);
         });
       }
@@ -188,17 +246,17 @@ function renderBlock(block, state, idx) {
 }
 
 export function boardToMarkdown(board, state = {}) {
+  const { vars } = resolveVars(board, state);
   const parts = [`# ${board.title || "交互看板"}`];
   if (board.subtitle) parts.push(`> ${board.subtitle}`);
   if (board.controls?.inputs?.length) {
-    const saved = state?.calcs?.__board__ || {};
     const paramLine = board.controls.inputs
-      .map((inp) => `${inp.label}=${saved[inp.key] ?? inp.value}${inp.unit || ""}`)
+      .map((inp) => `${inp.label}=${vars[inp.key] ?? inp.value}${inp.unit || ""}`)
       .join("，");
     parts.push(`**当前参数**：${paramLine}`);
   }
   (board.blocks || []).forEach((b, i) => {
-    const rendered = renderBlock(b, state, i);
+    const rendered = renderBlock(b, state, i, vars);
     if (rendered) parts.push(rendered);
   });
   return parts.join("\n\n");

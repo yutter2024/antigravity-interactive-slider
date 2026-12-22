@@ -1,6 +1,6 @@
 {
   "name": "antigravity-interactive-slider",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Antigravity-native Generative UI plugin (MCP App + Skill).",
   "type": "module",
   "license": "MIT",

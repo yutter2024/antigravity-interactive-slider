@@ -366,3 +366,96 @@ test("v0.5 store index rebuilds cleanly and resolveBoardImagesAsync compresses &
     fs.rmSync(tmpData, { recursive: true, force: true });
   }
 });
+
+test("v0.5.1 pre-save payload limit blocks oversized board without persisting", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v051-cap-"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [path.join(root, "dist", "server.mjs"), "--data-dir", tmp],
+  });
+  const client = new Client({ name: "ais-v051-cap-client", version: "0.1.0" }, {});
+  try {
+    await client.connect(transport);
+    const hugeRes = await client.callTool({
+      name: "genui_show",
+      arguments: {
+        title: "超限看板",
+        board_id: "too-big",
+        blocks: [{ type: "text", body: "x".repeat(950 * 1024) }],
+      },
+    });
+    assert.equal(hugeRes.isError, true);
+    assert.match(hugeRes.content[0].text, /920 KB/);
+    const listRes = await client.callTool({ name: "genui_list_boards", arguments: {} });
+    assert.match(listRes.content[0].text, /暂无已保存看板/);
+    assert.equal(fs.existsSync(path.join(tmp, "boards", "too-big.json")), false);
+  } finally {
+    await client.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("v0.5.1 exportMd and tableToCsv evaluate reactive formulas, rules, and interpolation", () => {
+  const board = {
+    title: "响应式导出测试",
+    controls: {
+      inputs: [
+        { key: "income", label: "收入", value: 2000 },
+        { key: "food", label: "餐饮", value: 900 },
+      ],
+    },
+    blocks: [
+      {
+        type: "callout",
+        title: "默认标题",
+        body: "默认文案",
+        rules: [
+          { when: "income - food >= 1000", title: "健康", body: "可存 {{income - food | currency}}" },
+        ],
+      },
+      {
+        type: "kpis",
+        items: [{ label: "结余", value: "=income - food", format: "currency", deltaTpl: "占比 {{round((income - food)/income*100, 0) | percent}}" }],
+      },
+      {
+        type: "table",
+        title: "明细",
+        columns: [{ key: "name", label: "项目" }, { key: "cost", label: "金额" }],
+        rows: [{ name: "餐饮", cost: "=food" }, { name: "结余", cost: "=income - food" }],
+      },
+      {
+        type: "progress",
+        title: "目标",
+        items: [{ label: "储蓄", value: "=income - food", max: 1200, unit: "元" }],
+      },
+      {
+        type: "chart",
+        title: "分配",
+        kind: "donut",
+        unit: "¥",
+        items: [{ label: "餐饮", value: "=food" }, { label: "结余", value: "=income - food" }],
+      },
+      {
+        type: "chart",
+        title: "累计",
+        kind: "line",
+        steps: 3,
+        xPrefix: "M",
+        unit: "¥",
+        series: [{ name: "累计", formula: "(income - food) * i" }],
+      },
+    ],
+  };
+  const state = { calcs: { __board__: { income: 2400, food: 1000 } } };
+  const md = boardToMarkdown(board, state);
+  assert.match(md, /\*\*健康\*\*：可存 ¥1,400/);
+  assert.match(md, /¥1,400 \(占比 58%\)/);
+  assert.match(md, /\| 结余 \| 1400 \|/);
+  assert.match(md, /\*\*储蓄\*\*：1400元 \/ 1200元 \(117%\)/);
+  assert.match(md, /- 餐饮: ¥1,000/);
+  assert.match(md, /\| M3 \| 4200 \|/);
+  assert.ok(!md.includes("=income - food"), "Must not leak raw formulas into Markdown");
+
+  const csv = tableToCsv(board.blocks[2], { income: 2400, food: 1000 });
+  assert.match(csv, /项目,金额\r\n餐饮,1000\r\n结余,1400/);
+});

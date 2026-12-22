@@ -5,7 +5,7 @@
  */
 import { tableToCsv } from "../shared/exportMd.mjs";
 import { evalFormula, formatValue } from "../shared/formula.mjs";
-import { evaluateDynamic, formatDynamic } from "../shared/reactive.mjs";
+import { checkCondition, evaluateDynamic, formatDynamic, interpolate } from "../shared/reactive.mjs";
 import { renderChartBlock, renderSparkline } from "./charts.mjs";
 import { downloadText, h, makeLink, makeSafeImg, safeImageSrc, svgEl, toast } from "./dom.mjs";
 
@@ -15,38 +15,6 @@ function blockKey(block, path) {
 
 function hasExpr(val) {
   return typeof val === "string" && val.startsWith("=");
-}
-
-function checkCondition(expr, vars) {
-  if (typeof expr !== "string" || !expr.trim()) return false;
-  const m = expr.trim().match(/^(.+?)\s*(<=|>=|==|!=|<|>)\s*(.+)$/);
-  if (!m) return false;
-  try {
-    const l = evalFormula(m[1], vars);
-    const r = evalFormula(m[3], vars);
-    if (m[2] === "<") return l < r;
-    if (m[2] === "<=") return l <= r;
-    if (m[2] === ">") return l > r;
-    if (m[2] === ">=") return l >= r;
-    if (m[2] === "==") return Math.abs(l - r) < 1e-9;
-    if (m[2] === "!=") return Math.abs(l - r) >= 1e-9;
-  } catch {
-    return false;
-  }
-  return false;
-}
-
-function interpolate(tmpl, vars) {
-  if (typeof tmpl !== "string") return "";
-  return tmpl.replace(/\{\{([^}]+)\}\}/g, (_m, inner) => {
-    const [exprPart, fmtPart] = inner.split("|").map((s) => s.trim());
-    try {
-      const val = evalFormula(exprPart, vars);
-      return formatValue(val, fmtPart || "number", "¥");
-    } catch {
-      return "—";
-    }
-  });
 }
 
 export function createSliderControl(inp, value, onChange) {
@@ -333,12 +301,16 @@ function renderTable(block, path, ctx) {
     return String(val);
   }
 
-  function persistSel() {
-    ctx.patchState("selectedRows", key, [...savedSel]);
+  function syncSelBtn() {
     if (selBtn) {
       selBtn.classList.toggle("hidden", savedSel.size === 0);
       selBtn.textContent = ctx.canMessage() ? `发送选中 (${savedSel.size})` : `复制选中 (${savedSel.size})`;
     }
+  }
+
+  function persistSel() {
+    ctx.patchState("selectedRows", key, [...savedSel]);
+    syncSelBtn();
   }
 
   function draw() {
@@ -420,7 +392,7 @@ function renderTable(block, path, ctx) {
           )
         : null
     );
-    persistSel();
+    syncSelBtn();
   }
 
   const csvBtn = h("button", {
