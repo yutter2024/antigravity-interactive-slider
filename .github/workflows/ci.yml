@@ -21,3 +21,5 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npm run package
+      - run: node -e "const fs=require('fs'),p=require('./package.json');const s=fs.statSync('release/'+p.name+'-v'+p.version+'.zip').size;if(s<10000)process.exit(1);console.log('ZIP OK:',s,'bytes')"

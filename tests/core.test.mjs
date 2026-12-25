@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { APP_VERSION, getGuideText, validateBoard } from "../src/shared/catalog.mjs";
 import { boardToMarkdown, tableToCsv } from "../src/shared/exportMd.mjs";
 import { evalFormula } from "../src/shared/formula.mjs";
-import { resolveBoardImages, resolveBoardImagesAsync, resolveLocalImage } from "../src/server/media.mjs";
+import { pruneDiskCache, resolveBoardImages, resolveBoardImagesAsync, resolveLocalImage } from "../src/server/media.mjs";
 import { BoardStore } from "../src/server/store.mjs";
 import { h } from "../src/ui/dom.mjs";
 import { niceFmt } from "../src/ui/charts.mjs";
@@ -458,4 +458,49 @@ test("v0.5.1 exportMd and tableToCsv evaluate reactive formulas, rules, and inte
 
   const csv = tableToCsv(board.blocks[2], { income: 2400, food: 1000 });
   assert.match(csv, /项目,金额\r\n餐饮,1000\r\n结余,1400/);
+});
+
+test("v0.6.0 tableToCsv neutralizes formula injection while preserving negative numbers", () => {
+  const csv = tableToCsv({
+    columns: [{ key: "a", label: "A" }, { key: "b", label: "B" }],
+    rows: [
+      { a: "=SUM(A1:A2)", b: -200 },
+      { a: "+cmd|' /C calc'!A0", b: "-12.5" },
+      { a: "@SUM(1+1)", b: "-1+1" },
+      { a: "\t=1+1", b: "normal" },
+    ],
+  });
+  assert.match(csv, /'=SUM\(A1:A2\),-200/);
+  assert.match(csv, /'\+cmd\|' \/C calc'!A0,-12\.5/);
+  assert.match(csv, /'@SUM\(1\+1\),'-1\+1/);
+  assert.match(csv, /'\t=1\+1,normal/);
+});
+
+test("v0.6.0 pruneDiskCache evicts oldest cached webp files by count and byte limits", () => {
+  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v060-lru-"));
+  try {
+    const dir = path.join(tmpData, "media-cache");
+    fs.mkdirSync(dir, { recursive: true });
+    const base = Date.now() - 10_000;
+    for (let i = 0; i < 4; i++) {
+      const f = path.join(dir, `img-${i}.webp`);
+      fs.writeFileSync(f, Buffer.alloc(100, i));
+      const t = new Date(base + i * 1000);
+      fs.utimesSync(f, t, t);
+    }
+    const r1 = pruneDiskCache(tmpData, { maxFiles: 3, maxBytes: 10_000 });
+    assert.equal(r1.removed, 1);
+    assert.equal(r1.remaining, 3);
+    assert.equal(fs.existsSync(path.join(dir, "img-0.webp")), false);
+    assert.equal(fs.existsSync(path.join(dir, "img-3.webp")), true);
+
+    const r2 = pruneDiskCache(tmpData, { maxFiles: 10, maxBytes: 200 });
+    assert.equal(r2.removed, 1);
+    assert.equal(r2.totalBytes, 200);
+    assert.equal(fs.existsSync(path.join(dir, "img-1.webp")), false);
+    assert.equal(fs.existsSync(path.join(dir, "img-2.webp")), true);
+    assert.equal(fs.existsSync(path.join(dir, "img-3.webp")), true);
+  } finally {
+    fs.rmSync(tmpData, { recursive: true, force: true });
+  }
 });

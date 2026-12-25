@@ -223,9 +223,12 @@ function renderPieOrDonut(block, pal) {
     return `${out}…`;
   };
 
-  // Interactive right-side legend (aligned value & percent columns)
-  const startY = Math.max(28, (ht - items.slice(0, 8).length * 25) / 2 + 10);
-  items.slice(0, 8).forEach((it, idx) => {
+  // Interactive right-side legend (aligned value & percent columns; fold >8 items into summary row)
+  const hasOverflow = items.length > 8;
+  const shown = hasOverflow ? items.slice(0, 7) : items;
+  const rowCount = shown.length + (hasOverflow ? 1 : 0);
+  const startY = Math.max(28, (ht - rowCount * 25) / 2 + 10);
+  shown.forEach((it, idx) => {
     const ly = startY + idx * 25;
     const col = it.color || pal.colors[idx % pal.colors.length];
     const pct = `${((Number(it.value) / total) * 100).toFixed(1)}%`;
@@ -240,6 +243,25 @@ function renderPieOrDonut(block, pal) {
     svg.appendChild(g);
     legendEls.push(g);
   });
+  if (hasOverflow) {
+    const rest = items.slice(7);
+    const restVal = rest.reduce((acc, it) => acc + Number(it.value), 0);
+    const restPct = `${((restVal / total) * 100).toFixed(1)}%`;
+    const ly = startY + shown.length * 25;
+    const g = svgEl("g", { style: "cursor:help" },
+      svgEl("rect", { x: 230, y: ly - 9, width: 10, height: 10, rx: 3, fill: pal.dim, opacity: 0.45 }),
+      svgEl("text", { x: 247, y: ly, fill: pal.dim, "font-size": 12, "font-weight": 500 }, `其余 ${rest.length} 项`),
+      svgEl("text", { x: 378, y: ly, "text-anchor": "end", fill: pal.muted, "font-size": 12, "font-weight": 600, style: "font-variant-numeric:tabular-nums" }, niceFmt(restVal, block.unit)),
+      svgEl("text", { x: w - 6, y: ly, "text-anchor": "end", fill: pal.dim, "font-size": 11.5, "font-weight": 500, style: "font-variant-numeric:tabular-nums" }, restPct)
+    );
+    g.addEventListener("mousemove", (e) => showRichTip(e, `其余 ${rest.length} 项（悬停饼图查看单项）`, rest.slice(0, 6).map((it, i) => ({
+      color: it.color || pal.colors[(7 + i) % pal.colors.length],
+      label: it.label,
+      value: niceFmt(it.value, block.unit),
+    }))));
+    g.addEventListener("mouseleave", hideRichTip);
+    svg.appendChild(g);
+  }
 
   if (!items.length) {
     svg.appendChild(svgEl("text", { x: w / 2, y: ht / 2, "text-anchor": "middle", fill: pal.dim, "font-size": 13 }, "暂无正数项"));

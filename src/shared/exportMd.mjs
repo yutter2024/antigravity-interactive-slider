@@ -23,7 +23,11 @@ export function tableToCsv(block, vars = {}) {
   const cols = block.columns || [];
   const rows = block.rows || [];
   const esc = (v) => {
-    const s = String(v ?? "");
+    let s = String(v ?? "");
+    // Prevent spreadsheet formula injection while preserving plain signed numbers like -200 or "-12.5"
+    if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s.trim()))) {
+      s = `'${s}`;
+    }
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const header = cols.map((c) => esc(c.label ?? c.key)).join(",");

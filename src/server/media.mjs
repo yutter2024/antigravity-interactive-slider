@@ -25,6 +25,8 @@ const MAX_IMAGE_BYTES = 512 * 1024; // Fallback raw cap when no compressor is av
 const MAX_SOURCE_BYTES = 8 * 1024 * 1024; // Source file cap before auto-compression
 const SKIP_COMPRESS_BYTES = 28 * 1024; // Already tiny images don't need re-encoding
 const MAX_MEM_CACHE = 64;
+const MAX_CACHE_FILES = 200;
+const MAX_CACHE_BYTES = 20 * 1024 * 1024;
 
 const SLOT_PROFILES = {
   avatar: { maxWidth: 256, maxBytes: 32 * 1024, quality: 74 },
@@ -199,12 +201,50 @@ function cacheFilePath(dataDir, key) {
   return path.join(dataDir, "media-cache", `${key}.webp`);
 }
 
+export function pruneDiskCache(dataDir, opts = {}) {
+  const maxFiles = opts.maxFiles ?? MAX_CACHE_FILES;
+  const maxBytes = opts.maxBytes ?? MAX_CACHE_BYTES;
+  const dir = path.join(dataDir, "media-cache");
+  if (!fs.existsSync(dir)) return { removed: 0, remaining: 0, totalBytes: 0 };
+  const files = [];
+  let totalBytes = 0;
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith(".webp")) continue;
+    const full = path.join(dir, name);
+    try {
+      const st = fs.statSync(full);
+      if (!st.isFile()) continue;
+      totalBytes += st.size;
+      files.push({ full, size: st.size, mtimeMs: st.mtimeMs });
+    } catch {
+      // Ignore vanished entries
+    }
+  }
+  files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+  let removed = 0;
+  let remaining = files.length;
+  for (const f of files) {
+    if (remaining <= maxFiles && totalBytes <= maxBytes) break;
+    try {
+      fs.unlinkSync(f.full);
+      totalBytes -= f.size;
+      remaining--;
+      removed++;
+    } catch {
+      // Ignore unlink failure
+    }
+  }
+  return { removed, remaining, totalBytes };
+}
+
 function readDiskCache(dataDir, key) {
   try {
     const file = cacheFilePath(dataDir, key);
     if (!fs.existsSync(file)) return "";
     const buf = fs.readFileSync(file);
     if (!buf.length) return "";
+    const now = new Date();
+    try { fs.utimesSync(file, now, now); } catch { /* ignore */ }
     return `data:image/webp;base64,${buf.toString("base64")}`;
   } catch {
     return "";
@@ -216,6 +256,7 @@ function writeDiskCache(dataDir, key, buf) {
     const dir = path.join(dataDir, "media-cache");
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${key}.webp`), buf);
+    pruneDiskCache(dataDir);
   } catch {
     // Non-fatal cache write failure
   }

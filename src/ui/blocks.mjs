@@ -865,7 +865,8 @@ function renderCalculator(block, path, ctx) {
           catch { return 0; }
         }),
       }));
-      chartSlot.replaceChildren(renderChartBlock({ title: block.chart.title || "测算曲线", kind: block.chart.kind || "line", labels, series, height: 200, embedded: true }));
+      const chartUnit = block.chart.unit !== undefined ? block.chart.unit : (block.currency || "¥");
+      chartSlot.replaceChildren(renderChartBlock({ title: block.chart.title || "测算曲线", kind: block.chart.kind || "line", labels, series, unit: chartUnit, height: 200, embedded: true }));
     }
   }
 
