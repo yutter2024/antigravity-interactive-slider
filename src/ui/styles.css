@@ -780,6 +780,7 @@ table.data-tbl tfoot td { font-weight: 650; background: var(--bg-elev); border-t
 .layer-detail { padding: 0 12px 10px; font-size: 12.5px; color: var(--fg-muted); }
 
 /* Flip cards */
+.flip-shell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .flip-card {
   border: 1px solid var(--bd); border-radius: var(--radius); background: var(--bg);
   padding: 20px 16px; min-height: 124px; display: flex; flex-direction: column;

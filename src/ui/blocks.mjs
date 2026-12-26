@@ -804,33 +804,184 @@ function renderFlip(block, path, ctx) {
   const key = blockKey(block, path);
   const items = block.items || [];
   if (!items.length) return h("div");
-  const saved = { ...(ctx.state.flips?.[key] || {}) };
+  const cardKey = (x) => x.id || x.front;
+  let saved = { ...(ctx.state.flips?.[key] || {}) };
+  let onlyUnmastered = false;
   let idx = 0;
   let flipped = false;
+  let confirmReset = false;
+  let confirmTimer = null;
+
+  const getDeck = () => (onlyUnmastered ? items.filter((x) => saved[cardKey(x)] !== "known") : items);
+  const clearConfirm = () => {
+    confirmReset = false;
+    clearTimeout(confirmTimer);
+    confirmTimer = null;
+  };
+
   const badge = h("span", { class: "badge num" });
-  const face = h("div", { class: "flip-card", onClick: () => { flipped = !flipped; draw(); } });
+  const filterBtn = h("button", {
+    class: "btn btn-sm",
+    onClick: () => {
+      onlyUnmastered = !onlyUnmastered;
+      idx = 0;
+      flipped = false;
+      draw();
+    },
+  });
+  const resetBtn = h("button", {
+    class: "btn btn-ghost btn-sm",
+    onClick: () => {
+      if (!confirmReset) {
+        confirmReset = true;
+        resetBtn.textContent = "确认重置";
+        resetBtn.classList.add("btn-danger");
+        clearTimeout(confirmTimer);
+        confirmTimer = setTimeout(() => {
+          clearConfirm();
+          draw();
+        }, 3000);
+        return;
+      }
+      clearConfirm();
+      const patch = {};
+      for (const it of items) patch[cardKey(it)] = null;
+      for (const k of Object.keys(saved)) patch[k] = null;
+      saved = {};
+      onlyUnmastered = false;
+      idx = 0;
+      flipped = false;
+      ctx.patchState("flips", key, patch);
+      draw();
+      toast("已重置闪卡进度");
+    },
+  });
+  const face = h("div", {
+    class: "flip-card",
+    onClick: () => {
+      if (!getDeck().length) return;
+      flipped = !flipped;
+      draw();
+    },
+  });
+  const prevBtn = h("button", { class: "btn btn-sm", onClick: () => step(-1) }, "←");
+  const nextBtn = h("button", { class: "btn btn-sm", onClick: () => step(1) }, "→");
+  const reviewBtn = h("button", {
+    class: "btn btn-sm",
+    onClick: () => {
+      const deck = getDeck();
+      if (!deck.length) return;
+      const cur = deck[idx];
+      saved[cardKey(cur)] = "review";
+      ctx.patchState("flips", key, { ...saved });
+      flipped = false;
+      draw();
+    },
+  }, "再练练");
+  const knownBtn = h("button", {
+    class: "btn btn-primary btn-sm",
+    onClick: () => {
+      const deck = getDeck();
+      if (!deck.length) return;
+      const cur = deck[idx];
+      saved[cardKey(cur)] = "known";
+      ctx.patchState("flips", key, { ...saved });
+      const nextDeck = getDeck();
+      idx = onlyUnmastered
+        ? (nextDeck.length ? idx % nextDeck.length : 0)
+        : (idx + 1) % nextDeck.length;
+      flipped = false;
+      draw();
+    },
+  }, "✓ 已掌握");
+
+  function step(delta) {
+    const deck = getDeck();
+    if (!deck.length) return;
+    idx = (idx + delta + deck.length) % deck.length;
+    flipped = false;
+    draw();
+  }
+
   function draw() {
-    const it = items[idx];
-    const knownCnt = items.filter((x) => saved[x.id || x.front] === "known").length;
-    badge.textContent = `已掌握 ${knownCnt}/${items.length} · 第 ${idx + 1} 张`;
+    const knownCnt = items.filter((x) => saved[cardKey(x)] === "known").length;
+    const hasProgress = items.some((x) => saved[cardKey(x)] === "known" || saved[cardKey(x)] === "review");
+    const deck = getDeck();
+    if (idx >= deck.length) idx = 0;
+
+    filterBtn.textContent = onlyUnmastered ? "仅未掌握 ✓" : "只看未掌握";
+    filterBtn.classList.toggle("btn-primary", onlyUnmastered);
+    if (!confirmReset) {
+      resetBtn.textContent = "重置";
+      resetBtn.classList.remove("btn-danger");
+    }
+    resetBtn.disabled = !hasProgress;
+
+    if (!deck.length) {
+      badge.textContent = `已掌握 ${knownCnt}/${items.length} · 待复习 0`;
+      face.replaceChildren(
+        h("div", { class: "flip-front" }, "全部已掌握"),
+        h("div", { class: "flip-hint" }, "可切回全部卡片，或点击「重置」再复习一轮")
+      );
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      reviewBtn.disabled = true;
+      knownBtn.disabled = true;
+      return;
+    }
+
+    prevBtn.disabled = false;
+    nextBtn.disabled = false;
+    reviewBtn.disabled = false;
+    knownBtn.disabled = false;
+    const it = deck[idx];
+    badge.textContent = onlyUnmastered
+      ? `已掌握 ${knownCnt}/${items.length} · 待复习 ${idx + 1}/${deck.length}`
+      : `已掌握 ${knownCnt}/${items.length} · 第 ${idx + 1} 张`;
     face.replaceChildren(...(!flipped
-      ? [h("div", { class: "flip-front" }, it.front), it.hint ? h("div", { class: "flip-hint" }, it.hint) : null, h("div", { class: "flip-hint" }, "点击翻面查看答案")]
-      : [h("div", { class: "flip-back" }, it.back), it.example ? h("div", { class: "flip-hint", style: { fontStyle: "italic" } }, it.example) : null]
+      ? [
+          h("div", { class: "flip-front" }, it.front),
+          it.hint ? h("div", { class: "flip-hint" }, it.hint) : null,
+          h("div", { class: "flip-hint" }, "点击翻面 · Space 翻面 · ←/→ 切卡"),
+        ]
+      : [
+          h("div", { class: "flip-back" }, it.back),
+          it.example ? h("div", { class: "flip-hint", style: { fontStyle: "italic" } }, it.example) : null,
+        ]
     ));
   }
   draw();
-  return h("div", { class: "card" },
-    h("div", { class: "card-head" }, h("h3", { class: "card-title" }, block.title || "记忆闪卡"), badge),
+  return h("div", {
+    class: "card flip-shell",
+    tabIndex: 0,
+    onKeydown: (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === " " || e.code === "Space") {
+        if (!getDeck().length) return;
+        e.preventDefault();
+        flipped = !flipped;
+        draw();
+      } else if (e.key === "ArrowLeft") {
+        if (!getDeck().length) return;
+        e.preventDefault();
+        step(-1);
+      } else if (e.key === "ArrowRight") {
+        if (!getDeck().length) return;
+        e.preventDefault();
+        step(1);
+      }
+    },
+  },
+    h("div", { class: "card-head" },
+      h("h3", { class: "card-title" }, block.title || "记忆闪卡"),
+      h("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } }, badge, filterBtn, resetBtn)
+    ),
     face,
     h("div", { class: "flip-controls" },
-      h("div", { style: { display: "flex", gap: "5px" } },
-        h("button", { class: "btn btn-sm", onClick: () => { idx = (idx - 1 + items.length) % items.length; flipped = false; draw(); } }, "←"),
-        h("button", { class: "btn btn-sm", onClick: () => { idx = (idx + 1) % items.length; flipped = false; draw(); } }, "→")
-      ),
-      h("div", { style: { display: "flex", gap: "5px" } },
-        h("button", { class: "btn btn-sm", onClick: () => { saved[items[idx].id || items[idx].front] = "review"; ctx.patchState("flips", key, saved); flipped = false; draw(); } }, "再练练"),
-        h("button", { class: "btn btn-primary btn-sm", onClick: () => { saved[items[idx].id || items[idx].front] = "known"; ctx.patchState("flips", key, saved); idx = (idx + 1) % items.length; flipped = false; draw(); } }, "✓ 已掌握")
-      )
+      h("div", { style: { display: "flex", gap: "5px" } }, prevBtn, nextBtn),
+      h("div", { style: { display: "flex", gap: "5px" } }, reviewBtn, knownBtn)
     )
   );
 }

@@ -280,7 +280,6 @@ export class BoardStore {
       state: nextState,
     };
     writeAtomic(filePath, doc);
-    this._upsertIndex(doc);
     return nextState;
   }
 

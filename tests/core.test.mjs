@@ -504,3 +504,32 @@ test("v0.6.0 pruneDiskCache evicts oldest cached webp files by count and byte li
     fs.rmSync(tmpData, { recursive: true, force: true });
   }
 });
+
+test("v0.7.0 store.saveState skips rewriting _index.json and preserves null flip resets", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v070-store-"));
+  try {
+    const store = new BoardStore(tmp);
+    const created = store.save({
+      title: "索引跳过测试",
+      blocks: [{ type: "flip", id: "f1", items: [{ id: "w1", front: "apple", back: "苹果" }] }],
+    });
+    const indexPath = path.join(tmp, "boards", "_index.json");
+    assert.equal(fs.existsSync(indexPath), true);
+    const beforeRaw = fs.readFileSync(indexPath, "utf-8");
+    const beforeStat = fs.statSync(indexPath);
+
+    const s1 = store.saveState(created.board.id, { flips: { f1: { w1: "known" } } });
+    assert.equal(s1.flips.f1.w1, "known");
+    const afterRaw = fs.readFileSync(indexPath, "utf-8");
+    const afterStat = fs.statSync(indexPath);
+    assert.equal(afterRaw, beforeRaw, "_index.json content must not change on saveState");
+    assert.equal(afterStat.mtimeMs, beforeStat.mtimeMs, "_index.json mtime must not change on saveState");
+
+    const s2 = store.saveState(created.board.id, { flips: { f1: { w1: null } } });
+    assert.equal(s2.flips.f1.w1, null);
+    const reloaded = store.get(created.board.id);
+    assert.notEqual(reloaded.state.flips.f1.w1, "known");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

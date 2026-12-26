@@ -1,6 +1,6 @@
 # Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.6.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![Version](https://img.shields.io/badge/version-0.7.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@
 
 > *示例数据实机渲染截图（深色主题，同步支持宿主浅色主题）；滑块、预设、图表、打卡与清单均可实时交互并本地持久化。*
 
-## 核心特性（v0.6.0）
+## 核心特性（v0.7.0）
 
 - **零外网依赖、开箱秒开**：仓库已预构建单文件自包含 HTML（`dist/app.html`）+ 单文件 Node MCP Server（`dist/server.mjs`），无需任何外部 CDN，普通用户安装免 `npm install`。
 - **亮暗主题实时同步**：跟随宿主 `styles.variables` 与 `theme` 自动切换，包含 SVG 图表配色。
@@ -25,6 +25,11 @@
   - **交互**：`calculator`（安全公式引擎，禁用 `eval`，滑块 + 联动曲线）、`form`（草稿持久化 + 回聊提交）、`actions`、`tiles`
   - **排版**：`callout`、`source`、`text`、`section`（可折叠）、`columns`、`row`、`grid`、`tabs`
 - **全局响应式联动 & 方案快照对比（v0.4.0 增强）**：在 `genui_show` 顶层传入 `controls` 与 `presets`，任意 KPI、图表（含 `refLines` 目标参考虚线）、表格、进度条、提示条均可使用 `"=表达式"`（支持比较运算与 `if(cond, a, b)`）随滑块 60fps 联动重算；用户可在顶部一键「存快照」并展开 **A/B 方案对比表**。
+- **状态一致性与体验打磨（v0.7.0）**：
+  - 防抖保存按 `board_id` 隔离，切看板 / 切版本 / 退场前自动 flush，杜绝快速切换时的跨看板串写；删除看板前自动取消待写任务。
+  - 版本恢复补齐异常与错误响应 toast 兜底；`saveState` 不再重写 `_index.json`，减少滑块/勾选高频写盘。
+  - 闪卡 `flip` 支持「只看未掌握」筛选、完成态提示、iframe 友好的二次确认重置（以 `null` 持久清零）以及 `Space` / `←` / `→` 快捷键（不劫持输入框）。
+  - 版本切换下拉直接展示变更说明（超长自动截断）与本地时间，完整信息悬停可见。
 - **安全导出与稳健收口（v0.6.0）**：
   - `tableToCsv` 内置电子表格公式注入防护（自动转义 `=`/`+`/`-`/`@`/制表符开头单元格，同时保留 `-200` 等合法负数）；`boardToMarkdown` / `tableToCsv` 导出实时求值响应式表达式与 `callout.rules`。
   - `media.mjs` 磁盘缓存支持 **LRU 自动淘汰**（上限 200 文件 / 20 MB，按最近使用时间清理）；`calculator` 联动曲线自动携带货币单位；`pie` / `donut` 超过 8 项时自动汇总为「其余 N 项」并支持悬停查看；CI 接入 `npm run package` 打包完整性校验。
@@ -48,7 +53,7 @@
 
 ### 方式一：下载 Release 压缩包（最简单，推荐普通用户）
 
-1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `antigravity-interactive-slider-v0.6.0.zip`
+1. 前往 [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) 下载 `antigravity-interactive-slider-v0.7.0.zip`
 2. 解压到你的 Antigravity 插件目录：
    - **Windows**：`%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**：`~/.gemini/config/plugins/antigravity-interactive-slider`

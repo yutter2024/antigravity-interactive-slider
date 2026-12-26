@@ -23,8 +23,7 @@ let hostCaps = {};
 let lastTheme = "";
 let lastVarsSig = "";
 let currentView = { mode: "empty", board: null, state: {}, boards: [], serverVersion: "" };
-let pendingPatch = {};
-let patchTimer = null;
+const pendingByBoard = new Map();
 let lastFlowId = null;
 
 function applyTheme(ctx) {
@@ -73,21 +72,36 @@ async function sendOrCopy(text) {
   toast(ok ? "已复制到剪贴板" : "复制失败");
 }
 
-function scheduleSave(boardId) {
-  clearTimeout(patchTimer);
-  patchTimer = setTimeout(async () => {
-    const patch = pendingPatch;
-    pendingPatch = {};
-    if (!boardId || !Object.keys(patch).length) return;
-    try {
-      await app.callServerTool({
-        name: "app_save_state",
-        arguments: { board_id: boardId, patch },
-      });
-    } catch {
+function flushBoardSave(boardId) {
+  const entry = pendingByBoard.get(boardId);
+  if (!entry) return Promise.resolve();
+  pendingByBoard.delete(boardId);
+  clearTimeout(entry.timer);
+  const patch = entry.patch;
+  if (!Object.keys(patch).length) return Promise.resolve();
+  return app
+    .callServerTool({
+      name: "app_save_state",
+      arguments: { board_id: boardId, patch },
+    })
+    .catch(() => {
       // Ignore abort on reload
-    }
-  }, 180);
+    });
+}
+
+function flushAllSaves() {
+  const tasks = [];
+  for (const boardId of [...pendingByBoard.keys()]) {
+    tasks.push(flushBoardSave(boardId));
+  }
+  return Promise.all(tasks);
+}
+
+function cancelBoardSave(boardId) {
+  const entry = pendingByBoard.get(boardId);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  pendingByBoard.delete(boardId);
 }
 
 function patchState(section, key, value) {
@@ -95,9 +109,17 @@ function patchState(section, key, value) {
   if (!boardId) return;
   if (!currentView.state[section]) currentView.state[section] = {};
   currentView.state[section][key] = value;
-  if (!pendingPatch[section]) pendingPatch[section] = {};
-  pendingPatch[section][key] = value;
-  scheduleSave(boardId);
+  let entry = pendingByBoard.get(boardId);
+  if (!entry) {
+    entry = { patch: {}, timer: null };
+    pendingByBoard.set(boardId, entry);
+  }
+  if (!entry.patch[section]) entry.patch[section] = {};
+  entry.patch[section][key] = value;
+  clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => {
+    flushBoardSave(boardId);
+  }, 180);
 }
 
 function makeFlowBus() {
@@ -133,6 +155,7 @@ function openExportModal(board, state) {
 
 async function openBoard(boardId, version) {
   try {
+    await flushAllSaves();
     const res = await app.callServerTool({
       name: "app_get_board",
       arguments: { board_id: boardId, ...(version ? { version } : {}) },
@@ -148,6 +171,7 @@ async function openBoard(boardId, version) {
 
 async function openLibrary() {
   try {
+    await flushAllSaves();
     const res = await app.callServerTool({ name: "app_list_boards", arguments: {} });
     currentView = { mode: "library", board: null, state: {}, boards: res?.structuredContent?.boards || [] };
     render();
@@ -159,6 +183,7 @@ async function openLibrary() {
 async function deleteBoard(boardId, title) {
   if (!window.confirm(`确定删除看板「${title}」吗？此操作不可撤销。`)) return;
   try {
+    cancelBoardSave(boardId);
     const res = await app.callServerTool({ name: "app_delete_board", arguments: { board_id: boardId } });
     currentView.boards = res?.structuredContent?.boards || [];
     render();
@@ -551,6 +576,22 @@ function renderLibrary(root) {
   );
 }
 
+function formatShortTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatVersionOption(v, currentVersion) {
+  const head = `v${v.version}${v.version === currentVersion ? " (最新)" : ""}`;
+  const rawNote = String(v.note || "").trim();
+  const shortNote = rawNote.length > 10 ? `${rawNote.slice(0, 10)}…` : rawNote;
+  const time = formatShortTime(v.savedAt);
+  return [head, shortNote, time].filter(Boolean).join(" · ");
+}
+
 function renderBoard(root) {
   const { board, state } = currentView;
   const { vars, defaults } = resolveVars(board, state);
@@ -571,9 +612,13 @@ function renderBoard(root) {
 
   const versionSelect =
     board.versions?.length > 1
-      ? h("select", { class: "ctrl", title: "切换历史版本", onChange: (e) => openBoard(board.id, Number(e.target.value)) },
+      ? h("select", { class: "ctrl", title: "切换历史版本", style: { maxWidth: "380px" }, onChange: (e) => openBoard(board.id, Number(e.target.value)) },
           board.versions.slice().reverse().map((v) =>
-            h("option", { value: v.version, selected: v.version === board.version }, `v${v.version}${v.version === board.currentVersion ? " (最新)" : ""}`)
+            h("option", {
+              value: v.version,
+              selected: v.version === board.version,
+              title: [`v${v.version}`, v.note || "", v.savedAt || ""].filter(Boolean).join(" · "),
+            }, formatVersionOption(v, board.currentVersion))
           ))
       : h("span", { class: "badge num" }, `v${board.version}`);
 
@@ -582,8 +627,23 @@ function renderBoard(root) {
       ? h("button", {
           class: "btn btn-primary btn-sm",
           onClick: async () => {
-            const res = await app.callServerTool({ name: "app_restore_version", arguments: { board_id: board.id, version: board.version } });
-            if (res?.structuredContent) { currentView = res.structuredContent; render(); toast(`已恢复为新版本 v${currentView.board.version}`); }
+            try {
+              await flushAllSaves();
+              const res = await app.callServerTool({ name: "app_restore_version", arguments: { board_id: board.id, version: board.version } });
+              if (res?.isError) {
+                toast(`恢复失败：${res.content?.[0]?.text || "未知错误"}`);
+                return;
+              }
+              if (res?.structuredContent) {
+                currentView = res.structuredContent;
+                render();
+                toast(`已恢复为新版本 v${currentView.board.version}`);
+              } else {
+                toast("恢复失败：未返回看板数据");
+              }
+            } catch (err) {
+              toast(`恢复失败：${err.message || err}`);
+            }
           },
         }, "恢复此版本")
       : null;
@@ -666,6 +726,10 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 async function boot() {
+  window.addEventListener("beforeunload", () => { flushAllSaves(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAllSaves();
+  });
   try {
     await app.connect();
     hostCaps = app.getHostCapabilities() || {};

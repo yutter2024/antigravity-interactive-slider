@@ -1,6 +1,6 @@
 # Antigravity Interactive Slider
 
-[![Version](https://img.shields.io/badge/version-0.6.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
+[![Version](https://img.shields.io/badge/version-0.7.0-blue.svg)](https://github.com/yutter2024/antigravity-interactive-slider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml/badge.svg)](https://github.com/yutter2024/antigravity-interactive-slider/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 > *Rendered live from `dist/app.html` using sample data (dark theme; also syncs automatically with the host light theme). Sliders, presets, charts, streaks, and checklists are all interactive and persisted locally.*
 
-## Key Features (v0.6.0)
+## Key Features (v0.7.0)
 
 - **Zero External Dependencies, Instant Launch**: Prebuilt single-file self-contained HTML UI (`dist/app.html`) and single-file Node MCP server (`dist/server.mjs`) with no external CDNs — end users don't even need `npm install`.
 - **Live Light/Dark Theme Sync**: Automatically tracks host `styles.variables` and `theme`, including SVG chart palettes.
@@ -25,6 +25,11 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
   - **Interactive**: `calculator` (safe formula engine without `eval`, sliders + linked charts), `form` (persisted drafts + submit back to chat), `actions`, `tiles`
   - **Layout & Text**: `callout`, `source`, `text`, `section` (collapsible), `columns`, `row`, `grid`, `tabs`
 - **Board-Level Reactive Controls & Snapshot Diff (v0.4.0)**: Pass `controls` and `presets` at the top level of `genui_show`, and bind any KPI, chart (including `refLines` target dashed lines), table cell, progress bar, or callout with `"=expression"` (including comparisons and `if(cond, a, b)`) to recompute across the whole board at 60 fps. Save custom slider snapshots and expand an inline **A/B comparison table** directly in the controls dock.
+- **State Integrity & Usability Polish (v0.7.0)**:
+  - Debounced saves are isolated per `board_id` and flushed before switching boards, versions, library view, or page unload, preventing cross-board state writes; deleting a board cancels its pending timer.
+  - Version restore now handles server errors and exceptions with toast feedback; `saveState` skips rewriting `_index.json` on micro-interactions.
+  - Flashcards (`flip`) add an unmastered-only filter, completion state, iframe-safe two-click reset (persisted via `null` keys), and `Space` / `←` / `→` shortcuts (ignoring text inputs).
+  - Version selector options display truncated `version_note` and local timestamp with full details on hover.
 - **Hardened Exports & Stability (v0.6.0)**:
   - `tableToCsv` neutralizes spreadsheet formula injection (`=`/`+`/`-`/`@`/tab-prefixed cells while preserving plain signed numbers like `-200`); Markdown/CSV exports evaluate reactive expressions and `callout.rules` live.
   - `media.mjs` disk cache enforces **LRU eviction** (200 files / 20 MB cap); `calculator` linked charts carry currency units automatically; `pie` / `donut` legends with > 8 slices fold overflow into an interactive "remaining N items" row; CI runs `npm run package` to verify release ZIP integrity.
@@ -48,7 +53,7 @@ Runs 100% offline with zero external CDNs and live light/dark theme sync. Render
 
 ### Option 1: Download the Release ZIP (Recommended for most users)
 
-1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.6.0.zip`.
+1. Go to [Releases](https://github.com/yutter2024/antigravity-interactive-slider/releases/latest) and download `antigravity-interactive-slider-v0.7.0.zip`.
 2. Extract it into your Antigravity plugins directory:
    - **Windows**: `%USERPROFILE%\.gemini\config\plugins\antigravity-interactive-slider`
    - **macOS / Linux**: `~/.gemini/config/plugins/antigravity-interactive-slider`
