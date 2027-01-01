@@ -13,6 +13,7 @@ import {
 import { APP_VERSION } from "../shared/catalog.mjs";
 import { boardToMarkdown } from "../shared/exportMd.mjs";
 import { evaluateDynamic, formatDynamic, resolveVars } from "../shared/reactive.mjs";
+import { STARTER_TEMPLATES } from "../shared/templates.mjs";
 import { createSliderControl, renderBlocks } from "./blocks.mjs";
 import { invalidatePaletteCache } from "./charts.mjs";
 import { copyText, downloadText, h, toast } from "./dom.mjs";
@@ -133,20 +134,172 @@ function makeFlowBus() {
   };
 }
 
+const BOARD_EXPORT_SCHEMA = "antigravity-interactive-slider-board";
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+function buildExportJson(board, state) {
+  return JSON.stringify(
+    {
+      schema: BOARD_EXPORT_SCHEMA,
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      board: {
+        title: board.title,
+        subtitle: board.subtitle || "",
+        controls: board.controls ?? null,
+        presets: board.presets ?? null,
+        blocks: board.blocks,
+      },
+      state: state || {},
+    },
+    null,
+    2
+  );
+}
+
 function openExportModal(board, state) {
   const md = boardToMarkdown(board, state);
+  const json = buildExportJson(board, state);
+  let mode = "md";
+  const titleEl = h("h3", { class: "card-title" });
   const ta = h("textarea", { class: "ctrl mono", style: { minHeight: "220px", fontSize: "12px" }, readonly: "true" });
-  ta.value = md;
+  const mdTab = h("button", { class: "btn btn-sm", onClick: () => { mode = "md"; sync(); } }, "Markdown");
+  const jsonTab = h("button", { class: "btn btn-sm", onClick: () => { mode = "json"; sync(); } }, "JSON");
+  const copyBtn = h("button", {
+    class: "btn",
+    onClick: async () => {
+      const text = mode === "json" ? json : md;
+      const label = mode === "json" ? "JSON" : "Markdown";
+      toast((await copyText(text)) ? `已复制 ${label}` : "复制失败");
+    },
+  }, "复制文本");
+  const dlBtn = h("button", {
+    class: "btn btn-primary",
+    onClick: () => {
+      if (mode === "json") {
+        downloadText(`${board.id || "board"}.json`, json, "application/json;charset=utf-8");
+        toast("已下载 JSON");
+      } else {
+        downloadText(`${board.id || "board"}.md`, md, "text/markdown;charset=utf-8");
+        toast("已下载 Markdown");
+      }
+    },
+  });
+  function sync() {
+    const isJson = mode === "json";
+    titleEl.textContent = isJson ? "导出看板 · JSON" : "导出看板 · Markdown";
+    ta.value = isJson ? json : md;
+    mdTab.classList.toggle("btn-primary", !isJson);
+    jsonTab.classList.toggle("btn-primary", isJson);
+    dlBtn.textContent = isJson ? "下载 .json" : "下载 .md";
+  }
+  sync();
   const backdrop = h("div", { class: "modal-backdrop", onClick: (e) => { if (e.target === backdrop) backdrop.remove(); } });
   const modal = h("div", { class: "modal" },
     h("div", { class: "card-head", style: { marginBottom: 0 } },
-      h("h3", { class: "card-title" }, "导出看板 · Markdown"),
-      h("button", { class: "btn btn-ghost btn-sm", onClick: () => backdrop.remove() }, "关闭")
+      titleEl,
+      h("div", { style: { display: "flex", gap: "6px", alignItems: "center" } },
+        h("div", { class: "modal-tabs" }, mdTab, jsonTab),
+        h("button", { class: "btn btn-ghost btn-sm", onClick: () => backdrop.remove() }, "关闭")
+      )
     ),
     ta,
+    h("div", { style: { display: "flex", gap: "8px", justifyContent: "flex-end" } }, copyBtn, dlBtn)
+  );
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+}
+
+async function importBoardPayload(payload, versionNote) {
+  await flushAllSaves();
+  const args = { payload, ...(versionNote ? { version_note: versionNote } : {}) };
+  const res = await app.callServerTool({ name: "app_import_board", arguments: args });
+  if (res?.isError) {
+    throw new Error(res.content?.[0]?.text || "导入失败");
+  }
+  if (!res?.structuredContent?.board) {
+    throw new Error("未返回看板数据");
+  }
+  currentView = res.structuredContent;
+  render();
+  return res.structuredContent.board;
+}
+
+function openImportModal() {
+  const errEl = h("div", { class: "modal-err", style: { display: "none" } });
+  const ta = h("textarea", {
+    class: "ctrl mono",
+    style: { minHeight: "220px", fontSize: "12px" },
+    placeholder: "粘贴导出的看板 JSON（支持完整导出包或纯 { title, blocks } 定义；禁止本地文件路径）",
+  });
+  const setErr = (msg) => {
+    errEl.textContent = msg || "";
+    errEl.style.display = msg ? "block" : "none";
+  };
+  const fileInput = h("input", {
+    type: "file",
+    accept: ".json,application/json",
+    style: { display: "none" },
+    onChange: async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > MAX_IMPORT_BYTES) {
+        setErr("JSON 文件超过 2 MB 安全上限，请检查后再试。");
+        fileInput.value = "";
+        return;
+      }
+      try {
+        ta.value = await file.text();
+        setErr("");
+      } catch (err) {
+        setErr(`读取文件失败：${err?.message || err}`);
+      }
+      fileInput.value = "";
+    },
+  });
+  const submitBtn = h("button", {
+    class: "btn btn-primary",
+    onClick: async () => {
+      const raw = ta.value.trim();
+      if (!raw) {
+        setErr("请先选择 .json 文件或粘贴看板 JSON。");
+        return;
+      }
+      if (new Blob([raw]).size > MAX_IMPORT_BYTES) {
+        setErr("JSON 内容超过 2 MB 安全上限，请检查后再试。");
+        return;
+      }
+      setErr("");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "导入中...";
+      try {
+        await importBoardPayload(raw);
+        backdrop.remove();
+        toast("已导入并打开看板");
+      } catch (err) {
+        setErr(err?.message || String(err));
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "导入并打开";
+      }
+    },
+  }, "导入并打开");
+  const backdrop = h("div", { class: "modal-backdrop", onClick: (e) => { if (e.target === backdrop) backdrop.remove(); } });
+  const modal = h("div", { class: "modal" },
+    h("div", { class: "card-head", style: { marginBottom: 0 } },
+      h("h3", { class: "card-title" }, "导入看板 · JSON"),
+      h("button", { class: "btn btn-ghost btn-sm", onClick: () => backdrop.remove() }, "关闭")
+    ),
+    h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+      h("span", { class: "card-sub" }, "导入后会创建为新看板，不会覆盖已有历史版本。"),
+      h("button", { class: "btn btn-sm", onClick: () => fileInput.click() }, "选择 .json 文件")
+    ),
+    fileInput,
+    ta,
+    errEl,
     h("div", { style: { display: "flex", gap: "8px", justifyContent: "flex-end" } },
-      h("button", { class: "btn", onClick: async () => toast((await copyText(md)) ? "已复制 Markdown" : "复制失败") }, "复制文本"),
-      h("button", { class: "btn btn-primary", onClick: () => { downloadText(`${board.id || "board"}.md`, md, "text/markdown;charset=utf-8"); toast("已下载 Markdown"); } }, "下载 .md")
+      h("button", { class: "btn", onClick: () => backdrop.remove() }, "取消"),
+      submitBtn
     )
   );
   backdrop.appendChild(modal);
@@ -160,9 +313,15 @@ async function openBoard(boardId, version) {
       name: "app_get_board",
       arguments: { board_id: boardId, ...(version ? { version } : {}) },
     });
-    if (res?.structuredContent) {
+    if (res?.isError) {
+      toast(`加载失败：${res.content?.[0]?.text || "未知错误"}`);
+      return;
+    }
+    if (res?.structuredContent?.board) {
       currentView = res.structuredContent;
       render();
+    } else {
+      toast("加载失败：未返回看板数据");
     }
   } catch (err) {
     toast(`加载失败：${err.message || err}`);
@@ -173,23 +332,40 @@ async function openLibrary() {
   try {
     await flushAllSaves();
     const res = await app.callServerTool({ name: "app_list_boards", arguments: {} });
-    currentView = { mode: "library", board: null, state: {}, boards: res?.structuredContent?.boards || [] };
+    if (res?.isError) {
+      toast(`加载看板库失败：${res.content?.[0]?.text || "未知错误"}`);
+      return;
+    }
+    if (!Array.isArray(res?.structuredContent?.boards)) {
+      toast("加载看板库失败：未返回看板列表");
+      return;
+    }
+    currentView = { mode: "library", board: null, state: {}, boards: res.structuredContent.boards };
     render();
   } catch (err) {
     toast(`加载看板库失败：${err.message || err}`);
   }
 }
 
-async function deleteBoard(boardId, title) {
-  if (!window.confirm(`确定删除看板「${title}」吗？此操作不可撤销。`)) return;
+async function deleteBoard(boardId) {
   try {
-    cancelBoardSave(boardId);
     const res = await app.callServerTool({ name: "app_delete_board", arguments: { board_id: boardId } });
-    currentView.boards = res?.structuredContent?.boards || [];
+    if (res?.isError) {
+      toast(`删除失败：${res.content?.[0]?.text || "未知错误"}`);
+      return false;
+    }
+    if (res?.structuredContent?.deleted !== true || !Array.isArray(res?.structuredContent?.boards)) {
+      toast("删除失败：未找到目标看板或服务返回异常");
+      return false;
+    }
+    cancelBoardSave(boardId);
+    currentView.boards = res.structuredContent.boards;
     render();
     toast("已删除");
+    return true;
   } catch (err) {
     toast(`删除失败：${err.message || err}`);
+    return false;
   }
 }
 
@@ -535,33 +711,108 @@ function buildPresetsAndControls(board, ctx, notifyReactive) {
   );
 }
 
+let libDeleteTimer = null;
+
 function renderLibrary(root) {
+  if (libDeleteTimer) {
+    clearTimeout(libDeleteTimer);
+    libDeleteTimer = null;
+  }
   let query = "";
+  let confirmDeleteId = null;
   const grid = h("div", { class: "lib-grid" });
   const search = h("input", {
     class: "ctrl", type: "search", placeholder: "搜索看板...", style: { width: "180px" },
     onInput: (e) => { query = e.target.value.trim().toLowerCase(); drawGrid(); },
   });
+  function clearConfirm() {
+    if (libDeleteTimer) {
+      clearTimeout(libDeleteTimer);
+      libDeleteTimer = null;
+    }
+    confirmDeleteId = null;
+  }
   function drawGrid() {
-    const list = (currentView.boards || []).filter((b) => !query || `${b.title} ${b.subtitle} ${b.id}`.toLowerCase().includes(query));
+    if (!grid.isConnected && grid.parentElement) return;
+    const allBoards = currentView.boards || [];
+    const list = allBoards.filter((b) => !query || `${b.title} ${b.subtitle} ${b.id}`.toLowerCase().includes(query));
+    if (!allBoards.length && !query) {
+      grid.replaceChildren(
+        h("div", { class: "lib-empty-wrap" },
+          h("div", { class: "lib-empty-head" },
+            h("strong", { style: { color: "var(--fg)", fontSize: "14px" } }, "还没有已保存看板"),
+            h("span", {}, "选一个内置示例模板立即体验，或点击右上角「导入 JSON」恢复备份。")
+          ),
+          h("div", { class: "lib-tpl-grid" },
+            ...STARTER_TEMPLATES.map((tpl) => {
+              const createBtn = h("button", {
+                class: "btn btn-primary btn-sm",
+                onClick: async () => {
+                  createBtn.disabled = true;
+                  createBtn.textContent = "创建中...";
+                  try {
+                    await importBoardPayload(JSON.stringify(tpl.board), `从模板创建：${tpl.name}`);
+                    toast(`已创建「${tpl.name}」`);
+                  } catch (err) {
+                    toast(`创建模板失败：${err?.message || err}`);
+                    createBtn.disabled = false;
+                    createBtn.textContent = "一键创建";
+                  }
+                },
+              }, "一键创建");
+              return h("div", { class: "lib-card" },
+                h("div", { style: { fontWeight: 650, fontSize: "14px" } }, tpl.name),
+                h("div", { class: "card-sub" }, tpl.desc),
+                h("div", { class: "lib-card-foot" },
+                  h("span", { class: "card-sub num" }, `${tpl.board.blocks.length} 积木`),
+                  createBtn
+                )
+              );
+            })
+          )
+        )
+      );
+      return;
+    }
     if (!list.length) {
-      grid.replaceChildren(h("div", { class: "empty", style: { gridColumn: "1 / -1" } }, query ? "没有匹配的看板" : "暂无已保存看板。"));
+      grid.replaceChildren(h("div", { class: "empty", style: { gridColumn: "1 / -1" } }, "没有匹配的看板"));
       return;
     }
     grid.replaceChildren(
-      ...list.map((b) =>
-        h("div", { class: "lib-card" },
+      ...list.map((b) => {
+        const confirming = confirmDeleteId === b.id;
+        const delBtn = h("button", {
+          class: `btn btn-danger btn-sm${confirming ? " is-confirming" : ""}`,
+          title: confirming ? "再次点击确认删除（3 秒后取消）" : "删除看板",
+          onClick: async () => {
+            if (confirmDeleteId !== b.id) {
+              clearConfirm();
+              confirmDeleteId = b.id;
+              libDeleteTimer = setTimeout(() => {
+                clearConfirm();
+                if (grid.isConnected) drawGrid();
+              }, 3000);
+              drawGrid();
+              return;
+            }
+            clearConfirm();
+            delBtn.disabled = true;
+            const ok = await deleteBoard(b.id);
+            if (!ok && grid.isConnected) drawGrid();
+          },
+        }, confirming ? "确认删除" : "删除");
+        return h("div", { class: "lib-card" },
           h("div", { style: { fontWeight: 650, fontSize: "14px" } }, b.title),
           b.subtitle ? h("div", { class: "card-sub" }, b.subtitle) : null,
           h("div", { class: "lib-card-foot" },
             h("span", { class: "card-sub num" }, `v${b.currentVersion} · ${b.blockCount} 积木`),
             h("div", { style: { display: "flex", gap: "5px" } },
-              h("button", { class: "btn btn-danger btn-sm", onClick: () => deleteBoard(b.id, b.title) }, "删除"),
+              delBtn,
               h("button", { class: "btn btn-primary btn-sm", onClick: () => openBoard(b.id) }, "打开")
             )
           )
-        )
-      )
+        );
+      })
     );
   }
   drawGrid();
@@ -569,7 +820,11 @@ function renderLibrary(root) {
     h("div", { class: "shell" },
       h("header", { class: "board-header" },
         h("div", { class: "board-title-wrap" }, h("h1", { class: "board-title" }, "Interactive Slider 看板库"), h("p", { class: "board-sub" }, `已保存 ${(currentView.boards || []).length} 个持久化看板（纯本地存储）`)),
-        h("div", { class: "toolbar" }, search, h("button", { class: "btn", onClick: openLibrary }, "刷新"))
+        h("div", { class: "toolbar" },
+          search,
+          h("button", { class: "btn", onClick: openImportModal }, "导入 JSON"),
+          h("button", { class: "btn", onClick: openLibrary }, "刷新")
+        )
       ),
       grid
     )
@@ -634,7 +889,7 @@ function renderBoard(root) {
                 toast(`恢复失败：${res.content?.[0]?.text || "未知错误"}`);
                 return;
               }
-              if (res?.structuredContent) {
+              if (res?.structuredContent?.board) {
                 currentView = res.structuredContent;
                 render();
                 toast(`已恢复为新版本 v${currentView.board.version}`);
@@ -661,7 +916,7 @@ function renderBoard(root) {
               }],
             });
             toast("已附着到下一条消息");
-          } catch { toast("附着失败"); }
+          } catch (err) { toast(`附着失败：${err?.message || err}`); }
         },
       }, "附为上下文")
     : null;
@@ -696,6 +951,10 @@ function renderBoard(root) {
 }
 
 function render() {
+  if (libDeleteTimer) {
+    clearTimeout(libDeleteTimer);
+    libDeleteTimer = null;
+  }
   const root = document.getElementById("root");
   if (currentView.mode === "board" && currentView.board) return renderBoard(root);
   if (currentView.mode === "library") return renderLibrary(root);

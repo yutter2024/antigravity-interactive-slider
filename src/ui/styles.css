@@ -119,6 +119,8 @@ html, body {
 .btn-primary:hover { filter: brightness(1.07); background: var(--accent); border-color: var(--accent); }
 .btn-danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 35%, transparent); }
 .btn-danger:hover { background: var(--err-bg); }
+.btn-danger.is-confirming,
+.btn-danger.is-confirming:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--fg-muted); padding: 4px 9px; }
 .btn-ghost:hover { background: var(--bg-subtle); color: var(--fg); border-color: transparent; }
 .btn-sm { font-size: 11.5px; padding: 3.5px 9px; }
@@ -851,6 +853,12 @@ a.link:hover { text-decoration: underline; }
 .lib-card:hover { border-color: var(--accent); }
 .lib-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; }
 .empty { text-align: center; padding: 36px 16px; color: var(--fg-dim); }
+.lib-empty-wrap { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; }
+.lib-empty-head {
+  text-align: center; padding: 18px 14px 4px; color: var(--fg-dim); font-size: 13px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.lib-tpl-grid { display: grid; gap: 11px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 
 /* Modal / Toast */
 .modal-backdrop {
@@ -863,6 +871,12 @@ a.link:hover { text-decoration: underline; }
   background: var(--bg); border: 1px solid var(--bd); border-radius: var(--radius);
   padding: 16px 18px; display: flex; flex-direction: column; gap: 11px;
   box-shadow: var(--shadow-tip);
+}
+.modal-tabs { display: inline-flex; gap: 6px; align-items: center; }
+.modal-err {
+  font-size: 12px; color: var(--err); background: var(--err-bg);
+  border: 1px solid color-mix(in srgb, var(--err) 35%, transparent);
+  border-radius: 6px; padding: 7px 10px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .toast {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);

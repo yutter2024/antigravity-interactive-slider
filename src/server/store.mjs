@@ -31,6 +31,23 @@ function makeId(title) {
   return base ? `${base}-${rand}` : `board-${rand}`;
 }
 
+export const STATE_SECTIONS = ["checklists", "flips", "calcs", "forms", "streaks", "tabs", "selectedRows"];
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export function stripUnsafeKeys(val, depth = 0) {
+  if (!val || typeof val !== "object") return val;
+  if (depth > 16) {
+    throw new Error("数据结构嵌套层级过深（超过 16 层）");
+  }
+  if (Array.isArray(val)) return val.map((item) => stripUnsafeKeys(item, depth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (UNSAFE_KEYS.has(k)) continue;
+    out[k] = stripUnsafeKeys(v, depth + 1);
+  }
+  return out;
+}
+
 function emptyState() {
   return {
     checklists: {},
@@ -43,12 +60,21 @@ function emptyState() {
   };
 }
 
-function writeAtomic(filePath, data) {
+export function writeAtomic(filePath, data) {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data), "utf-8");
-  fs.renameSync(tmp, filePath);
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(data), "utf-8");
+    fs.renameSync(tmp, filePath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // Best-effort cleanup
+    }
+    throw err;
+  }
 }
 
 function summarizeDoc(doc) {
@@ -67,12 +93,18 @@ function summarizeDoc(doc) {
 
 function deepMergeSection(target, patch) {
   const next = { ...(target || {}) };
-  if (!patch || typeof patch !== "object") return next;
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) return next;
   for (const [k, v] of Object.entries(patch)) {
+    if (UNSAFE_KEYS.has(k)) continue;
     if (v && typeof v === "object" && !Array.isArray(v)) {
-      next[k] = { ...(next[k] || {}), ...v };
+      const merged = { ...(next[k] && typeof next[k] === "object" && !Array.isArray(next[k]) ? next[k] : {}) };
+      for (const [sk, sv] of Object.entries(v)) {
+        if (UNSAFE_KEYS.has(sk)) continue;
+        merged[sk] = stripUnsafeKeys(sv, 2);
+      }
+      next[k] = merged;
     } else {
-      next[k] = v;
+      next[k] = stripUnsafeKeys(v, 1);
     }
   }
   return next;
@@ -199,12 +231,20 @@ export class BoardStore {
     };
   }
 
-  save({ title, subtitle = "", blocks, controls = null, presets = null, board_id, version_note = "" }) {
+  save({ title, subtitle = "", blocks, controls = null, presets = null, board_id, version_note = "", initialState = null }) {
     const now = new Date().toISOString();
     const id = board_id ? sanitizeId(board_id) || makeId(title) : makeId(title);
     const { path: filePath } = this._file(id);
     const existing = this._read(id);
     if (!existing) {
+      const state = emptyState();
+      if (initialState && typeof initialState === "object") {
+        for (const section of STATE_SECTIONS) {
+          if (Object.prototype.hasOwnProperty.call(initialState, section)) {
+            state[section] = deepMergeSection(state[section], initialState[section]);
+          }
+        }
+      }
       const doc = {
         id,
         title,
@@ -226,7 +266,7 @@ export class BoardStore {
             blocks,
           },
         ],
-        state: emptyState(),
+        state,
       };
       writeAtomic(filePath, doc);
       this._upsertIndex(doc);
@@ -269,7 +309,7 @@ export class BoardStore {
     if (!existing) return null;
     const { path: filePath } = this._file(id);
     const nextState = { ...emptyState(), ...(existing.state || {}) };
-    for (const section of ["checklists", "flips", "calcs", "forms", "streaks", "tabs", "selectedRows"]) {
+    for (const section of STATE_SECTIONS) {
       if (patch && Object.prototype.hasOwnProperty.call(patch, section)) {
         nextState[section] = deepMergeSection(nextState[section], patch[section]);
       }

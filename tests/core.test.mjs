@@ -533,3 +533,157 @@ test("v0.7.0 store.saveState skips rewriting _index.json and preserves null flip
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("v0.8.0 writeAtomic cleans up .tmp on failure and ignores prototype keys in saveState", async () => {
+  const mod = await import("../src/server/store.mjs");
+  assert.equal(typeof mod.writeAtomic, "function", "writeAtomic must be exported");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v080-atomic-"));
+  try {
+    const okPath = path.join(tmp, "ok.json");
+    mod.writeAtomic(okPath, { ok: true });
+    assert.deepEqual(JSON.parse(fs.readFileSync(okPath, "utf-8")), { ok: true });
+    assert.deepEqual(fs.readdirSync(tmp).filter((f) => f.endsWith(".tmp")), []);
+
+    const dirTarget = path.join(tmp, "is-a-dir");
+    fs.mkdirSync(dirTarget);
+    assert.throws(() => mod.writeAtomic(dirTarget, { fail: true }));
+    assert.deepEqual(
+      fs.readdirSync(tmp).filter((f) => f.endsWith(".tmp")),
+      [],
+      "writeAtomic must remove leftover .tmp file when rename fails"
+    );
+
+    const store = new mod.BoardStore(tmp);
+    const created = store.save({ title: "防污染", blocks: [{ type: "text", body: "hi" }] });
+    const malicious = JSON.parse('{"calcs":{"__proto__":{"polluted":true},"constructor":{"bad":1},"prototype":{"bad2":1},"__board__":{"a":2,"nested":{"__proto__":{"deep":1},"ok":3}}}}');
+    const s = store.saveState(created.board.id, malicious);
+    assert.equal(({}).polluted, undefined);
+    assert.equal(Object.prototype.hasOwnProperty.call(s.calcs, "__proto__"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(s.calcs, "constructor"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(s.calcs, "prototype"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(s.calcs.__board__.nested, "__proto__"), false);
+    assert.equal(s.calcs.__board__.a, 2);
+    assert.equal(s.calcs.__board__.nested.ok, 3);
+
+    let deep = { leaf: true };
+    for (let i = 0; i < 18; i++) deep = { next: deep };
+    assert.throws(() => mod.stripUnsafeKeys(deep), /嵌套层级过深/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("v0.8.0 validateBoard handles null controls/presets and blocks local images on import", () => {
+  const withNulls = validateBoard({
+    title: "含 null 字段",
+    controls: null,
+    presets: null,
+    blocks: [{ type: "text", body: "ok" }],
+  });
+  assert.equal(withNulls.valid, true, withNulls.errors.join("; "));
+
+  for (const img of ["file:///C:/secret.png", "C:\\secret.png", "/etc/passwd"]) {
+    const blocked = validateBoard(
+      { title: "本地图", blocks: [{ type: "text", body: "x", image: img }] },
+      { allowLocalImages: false }
+    );
+    assert.equal(blocked.valid, false, `Must block local image: ${img}`);
+  }
+
+  const nestedBlocked = validateBoard(
+    {
+      title: "嵌套图",
+      blocks: [{ type: "tabs", tabs: [{ label: "T", blocks: [{ type: "timeline", groups: [{ label: "G", items: [{ title: "X", image: "file:///C:/a.png" }] }] }] }] }],
+    },
+    { allowLocalImages: false }
+  );
+  assert.equal(nestedBlocked.valid, false, "Must block local image nested in tabs/timeline");
+
+  const allowed = validateBoard(
+    {
+      title: "安全图",
+      blocks: [
+        { type: "text", body: "a", image: "data:image/png;base64,iVBORw0KGgo=" },
+        { type: "text", body: "b", image: "https://example.com/a.png" },
+      ],
+    },
+    { allowLocalImages: false }
+  );
+  assert.equal(allowed.valid, true, allowed.errors.join("; "));
+});
+
+test("v0.8.0 starter templates all pass strict validateBoard", async () => {
+  const { STARTER_TEMPLATES } = await import("../src/shared/templates.mjs");
+  assert.ok(Array.isArray(STARTER_TEMPLATES) && STARTER_TEMPLATES.length >= 3);
+  for (const tpl of STARTER_TEMPLATES) {
+    assert.ok(tpl.id && tpl.name && tpl.desc);
+    const check = validateBoard(tpl.board, { allowLocalImages: false });
+    assert.equal(check.valid, true, `Template ${tpl.id} invalid: ${check.errors.join("; ")}`);
+  }
+});
+
+test("v0.8.0 MCP app_import_board handles wrapper/raw JSON, state import, and rejects unsafe or oversized payloads", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ais-v080-import-"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [path.join(root, "dist", "server.mjs"), "--data-dir", tmp],
+  });
+  const client = new Client({ name: "ais-v080-test-client", version: "0.8.0" }, {});
+  try {
+    await client.connect(transport);
+    const tools = await client.listTools();
+    assert.ok(tools.tools.some((t) => t.name === "app_import_board"), "Missing app_import_board tool");
+
+    const rawBoard = {
+      title: "原始看板导入",
+      subtitle: "raw json",
+      controls: null,
+      presets: null,
+      blocks: [{ type: "checklist", id: "c1", items: [{ id: "i1", text: "测试", done: false }] }],
+    };
+    const r1 = await client.callTool({
+      name: "app_import_board",
+      arguments: { payload: "\uFEFF" + JSON.stringify(rawBoard) },
+    });
+    assert.ok(!r1.isError, r1.content?.[0]?.text);
+    const id1 = r1.structuredContent.board.id;
+    assert.equal(r1.structuredContent.board.title, "原始看板导入");
+
+    const wrapped = {
+      schema: "antigravity-interactive-slider-board",
+      schemaVersion: 1,
+      board: {
+        id: id1,
+        title: "导出包导入",
+        subtitle: "wrapped json",
+        blocks: [{ type: "checklist", id: "c1", items: [{ id: "i1", text: "测试", done: false }] }],
+      },
+      state: JSON.parse('{"checklists":{"c1":{"i1":"done"}},"evil":{"bad":1},"calcs":{"__proto__":{"polluted":true},"__board__":{"x":5}}}'),
+    };
+    const r2 = await client.callTool({
+      name: "app_import_board",
+      arguments: { payload: JSON.stringify(wrapped) },
+    });
+    assert.ok(!r2.isError, r2.content?.[0]?.text);
+    assert.notEqual(r2.structuredContent.board.id, id1, "Import must always create a new board id");
+    assert.equal(r2.structuredContent.state.checklists.c1.i1, "done");
+    assert.equal(r2.structuredContent.state.calcs.__board__.x, 5);
+    assert.equal(r2.structuredContent.state.evil, undefined);
+    assert.equal(Object.prototype.hasOwnProperty.call(r2.structuredContent.state.calcs, "__proto__"), false);
+
+    const badLocal = await client.callTool({
+      name: "app_import_board",
+      arguments: { payload: JSON.stringify({ title: "偷读", blocks: [{ type: "text", body: "x", image: "file:///C:/Windows/win.ini" }] }) },
+    });
+    assert.equal(badLocal.isError, true);
+
+    const tooBig = await client.callTool({
+      name: "app_import_board",
+      arguments: { payload: JSON.stringify({ title: "超大", blocks: [{ type: "text", body: "x".repeat(940 * 1024) }] }) },
+    });
+    assert.equal(tooBig.isError, true);
+  } finally {
+    await client.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

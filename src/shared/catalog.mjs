@@ -3,7 +3,7 @@
  * Used by both the MCP server (validation + genui_guide) and UI renderer.
  */
 
-export const APP_VERSION = "0.7.0";
+export const APP_VERSION = "0.8.0";
 
 export const VALID_TYPES = new Set([
   // Data
@@ -486,24 +486,27 @@ export function sanitizeUrl(raw) {
   return "";
 }
 
-function isValidImageInput(raw) {
+function isValidImageInput(raw, allowLocalImages = true) {
   if (typeof raw !== "string") return false;
   const s = raw.trim();
   if (!s) return true;
   if (/^https:\/\//i.test(s)) return true;
   if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return true;
-  if (/^file:\/\//i.test(s) || /^[a-zA-Z]:[\\/]/.test(s) || s.startsWith("/")) return true;
+  if (allowLocalImages && (/^file:\/\//i.test(s) || /^[a-zA-Z]:[\\/]/.test(s) || s.startsWith("/"))) return true;
   return false;
 }
 
-function checkImageField(val, path, errors) {
+function checkImageField(val, path, errors, allowLocalImages = true) {
   if (val === undefined || val === null || val === "") return;
-  if (!isValidImageInput(val)) {
-    errors.push(`${path}: 不支持的图片格式/协议 "${String(val).slice(0, 48)}"（仅支持 https://、data:image/jpeg|png|webp|gif;base64、或白名单本地文件；禁用 http://、svg 和 javascript:）`);
+  if (!isValidImageInput(val, allowLocalImages)) {
+    const hint = allowLocalImages
+      ? "仅支持 https://、data:image/jpeg|png|webp|gif;base64、或白名单本地文件；禁用 http://、svg 和 javascript:"
+      : "导入 JSON 仅支持 https:// 或 data:image/jpeg|png|webp|gif;base64；禁止本地文件路径、http://、svg 和 javascript:";
+    errors.push(`${path}: 不支持的图片格式/协议 "${String(val).slice(0, 48)}"（${hint}）`);
   }
 }
 
-function validateBlock(block, path, errors, depth) {
+function validateBlock(block, path, errors, depth, allowLocalImages = true) {
   if (depth > 6) {
     errors.push(`${path}: 嵌套层级超过 6 层`);
     return;
@@ -531,7 +534,7 @@ function validateBlock(block, path, errors, depth) {
         errors.push(`${path}.tabs[${ti}].blocks: 必须是数组`);
         return;
       }
-      tab.blocks.forEach((b, bi) => validateBlock(b, `${path}.tabs[${ti}].blocks[${bi}]`, errors, depth + 1));
+      tab.blocks.forEach((b, bi) => validateBlock(b, `${path}.tabs[${ti}].blocks[${bi}]`, errors, depth + 1, allowLocalImages));
     });
     return;
   }
@@ -540,7 +543,7 @@ function validateBlock(block, path, errors, depth) {
       errors.push(`${path}.blocks: 容器积木必须提供 blocks 数组`);
       return;
     }
-    block.blocks.forEach((b, bi) => validateBlock(b, `${path}.blocks[${bi}]`, errors, depth + 1));
+    block.blocks.forEach((b, bi) => validateBlock(b, `${path}.blocks[${bi}]`, errors, depth + 1, allowLocalImages));
   }
   if (type === "table") {
     if (!Array.isArray(block.columns) || !Array.isArray(block.rows)) {
@@ -559,25 +562,26 @@ function validateBlock(block, path, errors, depth) {
     errors.push(`${path}: checklist 需要 items 数组`);
   }
   if (block.image !== undefined) {
-    checkImageField(block.image, `${path}.image`, errors);
+    checkImageField(block.image, `${path}.image`, errors, allowLocalImages);
   }
   if (type === "list" && Array.isArray(block.items)) {
     block.items.forEach((it, i) => {
-      if (it?.image !== undefined) checkImageField(it.image, `${path}.items[${i}].image`, errors);
+      if (it?.image !== undefined) checkImageField(it.image, `${path}.items[${i}].image`, errors, allowLocalImages);
     });
   }
   if (type === "timeline" && Array.isArray(block.groups)) {
     block.groups.forEach((g, gi) => {
       if (Array.isArray(g?.items)) {
         g.items.forEach((it, ii) => {
-          if (it?.image !== undefined) checkImageField(it.image, `${path}.groups[${gi}].items[${ii}].image`, errors);
+          if (it?.image !== undefined) checkImageField(it.image, `${path}.groups[${gi}].items[${ii}].image`, errors, allowLocalImages);
         });
       }
     });
   }
 }
 
-export function validateBoard(input) {
+export function validateBoard(input, opts = {}) {
+  const { allowLocalImages = true } = opts;
   const errors = [];
   if (!input || typeof input !== "object") {
     return { valid: false, errors: ["输入必须是对象"] };
@@ -587,14 +591,14 @@ export function validateBoard(input) {
   if (!Array.isArray(input.blocks) || input.blocks.length === 0) {
     errors.push("blocks 必须是非空数组");
   } else {
-    input.blocks.forEach((b, i) => validateBlock(b, `blocks[${i}]`, errors, 0));
+    input.blocks.forEach((b, i) => validateBlock(b, `blocks[${i}]`, errors, 0, allowLocalImages));
   }
-  if (input.controls !== undefined) {
+  if (input.controls !== undefined && input.controls !== null) {
     if (!input.controls || typeof input.controls !== "object" || !Array.isArray(input.controls.inputs)) {
       errors.push("controls 必须包含 inputs 数组");
     }
   }
-  if (input.presets !== undefined && !Array.isArray(input.presets)) {
+  if (input.presets !== undefined && input.presets !== null && !Array.isArray(input.presets)) {
     errors.push("presets 必须是数组");
   }
   return { valid: errors.length === 0, errors };

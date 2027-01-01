@@ -18,7 +18,62 @@ import { z } from "zod";
 import { APP_VERSION, countBlocks, getGuideText, validateBoard } from "../shared/catalog.mjs";
 import { boardToMarkdown } from "../shared/exportMd.mjs";
 import { resolveBoardImagesAsync } from "./media.mjs";
-import { BoardStore } from "./store.mjs";
+import { BoardStore, STATE_SECTIONS, stripUnsafeKeys } from "./store.mjs";
+
+const MAX_PAYLOAD_BYTES = 920 * 1024;
+const MAX_IMPORT_RAW_BYTES = 2 * 1024 * 1024;
+
+function estimateBoardPayloadBytes(boardObj, stateObj) {
+  return (
+    Buffer.byteLength(
+      JSON.stringify({
+        mode: "board",
+        board: boardObj,
+        state: stateObj || {},
+        serverVersion: APP_VERSION,
+      }),
+      "utf-8"
+    ) + 1024
+  );
+}
+
+function sanitizeImportedState(rawState) {
+  if (!rawState || typeof rawState !== "object" || Array.isArray(rawState)) return {};
+  const clean = {};
+  for (const section of STATE_SECTIONS) {
+    const val = rawState[section];
+    if (val && typeof val === "object" && !Array.isArray(val) && Object.keys(val).length > 0) {
+      clean[section] = stripUnsafeKeys(val, 1);
+    }
+  }
+  return clean;
+}
+
+function parseImportPayload(raw) {
+  if (typeof raw !== "string") {
+    throw new Error("导入内容不能为空");
+  }
+  const cleaned = raw.replace(/^\uFEFF/, "").trim();
+  if (!cleaned) {
+    throw new Error("导入内容不能为空");
+  }
+  if (Buffer.byteLength(cleaned, "utf-8") > MAX_IMPORT_RAW_BYTES) {
+    throw new Error("导入 JSON 文件过大（超过 2 MB 安全上限）");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (err) {
+    throw new Error(`JSON 解析失败：${err.message || err}`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("导入内容必须是 JSON 对象");
+  }
+  if (parsed.board && typeof parsed.board === "object" && !Array.isArray(parsed.board)) {
+    return { candidate: parsed.board, rawState: parsed.state };
+  }
+  return { candidate: parsed, rawState: parsed.state };
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_URI = "ui://antigravity-interactive-slider/app.html";
@@ -232,25 +287,24 @@ registerAppTool(
       const prev = board_id ? store.get(board_id) : null;
       const cleanTitle = title.trim();
       const cleanSubtitle = (subtitle || "").trim();
-      const previewBytes =
-        Buffer.byteLength(
-          JSON.stringify({
-            mode: "board",
-            board: {
-              id: prev?.board?.id || board_id || "x".repeat(32),
-              title: cleanTitle,
-              subtitle: cleanSubtitle,
-              controls: controls || null,
-              presets: presets || null,
-              blocks: resolvedBlocks,
-              versions: prev?.board?.versions || [],
-            },
-            state: prev?.state || {},
-            serverVersion: APP_VERSION,
-          }),
-          "utf-8"
-        ) + 1024;
-      if (previewBytes > 920 * 1024) {
+      const cleanNote = String(version_note || "").slice(0, 500);
+      const previewBytes = estimateBoardPayloadBytes(
+        {
+          id: prev?.board?.id || board_id || "x".repeat(32),
+          title: cleanTitle,
+          subtitle: cleanSubtitle,
+          note: cleanNote,
+          controls: controls || null,
+          presets: presets || null,
+          blocks: resolvedBlocks,
+          versions: [
+            ...(prev?.board?.versions || []),
+            { version: (prev?.board?.currentVersion || 0) + 1, savedAt: new Date().toISOString(), note: cleanNote, blockCount: countBlocks(resolvedBlocks) },
+          ],
+        },
+        prev?.state || {}
+      );
+      if (previewBytes > MAX_PAYLOAD_BYTES) {
         return errorResult(
           `看板数据体积过大（约 ${Math.round(previewBytes / 1024)} KB > 920 KB 安全阈值，接近宿主 1 MiB 上限），未写入磁盘。请减少单看板内嵌图片数量或改用更小图片后重试。`
         );
@@ -262,7 +316,7 @@ registerAppTool(
         presets: presets || null,
         blocks: resolvedBlocks,
         board_id,
-        version_note,
+        version_note: cleanNote,
       });
       const structuredContent = {
         mode: "board",
@@ -471,6 +525,75 @@ registerAppTool(
       return {
         content: [{ type: "text", text: deleted ? "deleted" : "not found" }],
         structuredContent: { deleted, boards: store.list() },
+      };
+    } catch (err) {
+      return errorResult(String(err.message || err));
+    }
+  }
+);
+
+registerAppTool(
+  server,
+  "app_import_board",
+  {
+    title: "Import board from JSON (app only)",
+    inputSchema: {
+      payload: z.string(),
+      version_note: z.string().max(200).optional(),
+    },
+    _meta: APP_ONLY,
+  },
+  async ({ payload, version_note }) => {
+    try {
+      const { candidate, rawState } = parseImportPayload(payload);
+      const check = validateBoard(candidate, { allowLocalImages: false });
+      if (!check.valid) {
+        return errorResult(`导入看板校验失败：\n- ${check.errors.join("\n- ")}`);
+      }
+      const cleanTitle = candidate.title.trim();
+      const cleanSubtitle = typeof candidate.subtitle === "string" ? candidate.subtitle.trim() : "";
+      const cleanState = sanitizeImportedState(rawState);
+      const cleanBlocks = stripUnsafeKeys(candidate.blocks, 0);
+      const cleanControls = candidate.controls ? stripUnsafeKeys(candidate.controls, 0) : null;
+      const cleanPresets = Array.isArray(candidate.presets) ? stripUnsafeKeys(candidate.presets, 0) : null;
+      const cleanNote = String(version_note || "从 JSON 导入").slice(0, 200);
+
+      const previewBytes = estimateBoardPayloadBytes(
+        {
+          id: "x".repeat(32),
+          title: cleanTitle,
+          subtitle: cleanSubtitle,
+          note: cleanNote,
+          controls: cleanControls,
+          presets: cleanPresets,
+          blocks: cleanBlocks,
+          versions: [{ version: 1, savedAt: new Date().toISOString(), note: cleanNote, blockCount: countBlocks(cleanBlocks) }],
+        },
+        cleanState
+      );
+      if (previewBytes > MAX_PAYLOAD_BYTES) {
+        return errorResult(
+          `导入看板体积过大（约 ${Math.round(previewBytes / 1024)} KB > 920 KB 安全阈值），未写入磁盘。`
+        );
+      }
+
+      const saved = store.save({
+        title: cleanTitle,
+        subtitle: cleanSubtitle,
+        controls: cleanControls,
+        presets: cleanPresets,
+        blocks: cleanBlocks,
+        version_note: cleanNote,
+        initialState: cleanState,
+      });
+      return {
+        content: [{ type: "text", text: `imported ${saved.board.id}` }],
+        structuredContent: {
+          mode: "board",
+          board: saved.board,
+          state: saved.state,
+          serverVersion: APP_VERSION,
+        },
       };
     } catch (err) {
       return errorResult(String(err.message || err));
